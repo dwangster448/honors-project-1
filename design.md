@@ -30,8 +30,8 @@ Submitting MapReduce Jobs
 | Data Type| Format |
 | ------ | ------ |
 | Input | Text files |
-| Output | <Key, (Value)> text files|
-| Intermediate | <Key*, Value> pair text files |
+| Output | <Key, (Value)> parquet files|
+| Intermediate | <Key*, Value> parquet text files |
 
 ## Tests
 I will be using the WordCount job with a large input file. This test checks consistency with a predetermined expected output. Certain tests will manually kill workers to determine whether workers can properly reassign tasks.
