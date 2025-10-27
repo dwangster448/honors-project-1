@@ -31,7 +31,20 @@ Submitting MapReduce Jobs
 | ------ | ------ |
 | Input | Text files |
 | Output | <Key, (Value)> parquet files|
-| Intermediate | <Key*, Value> parquet text files |
+| Intermediate | protobuf messages |
+
+Protobuf format:
+```
+syntax = "proto3";
+
+message Key {
+  string word = 1;
+}
+
+message Value {
+  int32 count = 1;
+}
+```
 
 ## Tests
 I will be using the WordCount job with a large input file. This test checks consistency with a predetermined expected output. Certain tests will manually kill workers to determine whether workers can properly reassign tasks.
