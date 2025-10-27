@@ -37,8 +37,6 @@ Submitting MapReduce Jobs
 I will be using the WordCount job with a large input file. This test checks consistency with a predetermined expected output. Certain tests will manually kill workers to determine whether workers can properly reassign tasks.
 
 ## Special Feature: Implementation of Combiners
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
 I will execute the job across varying input sizes (100MB, 500MB, 1GB) with and without the Combiner enabled.
 
 Measurements:
