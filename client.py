@@ -3,7 +3,7 @@ import sys
 import subprocess
 import os
 
-HDFS_NAMENODE_HOST = "boss" # As defined in docker-compose.yml
+HDFS_NAMENODE_HOST = "nn" # As defined in docker-compose.yml
 HDFS_NAMENODE_PORT = "9000"
 YARN_RESOURCEMANAGER_HOST = "resourcemanager" # As defined in docker-compose.yml
 
@@ -53,13 +53,17 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
     For simplicity, we'll assume they are available in the namenode container's current working directory
     for this example, or copied into HDFS.
     """
-    print("Submitting MapReduce job with the following parameters:")
-    print(f"  Map Script: {map_script}")
-    print(f"  Reduce Script: {reduce_script}")
-    print(f"  Input Path: {input_path}")
-    print(f"  Output Path: {output_path}")
-    print(f"  Map Tasks: {map_tasks}")
-    print(f"  Reduce Tasks: {reduce_tasks}")
+    # print("Submitting MapReduce job with the following parameters:")
+    # print(f"  Map Script: {map_script}")
+    # print(f"  Reduce Script: {reduce_script}")
+    # print(f"  Input Path: {input_path}")
+    # print(f"  Output Path: {output_path}")
+    # print(f"  Map Tasks: {map_tasks}")
+    # print(f"  Reduce Tasks: {reduce_tasks}")
+    
+    print(f"Checking and deleting existing HDFS output directory: {output_path}")            
+    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-rm", "-r", "-skipTrash", output_path])                                                                  
+    print("Previous output directory cleared (if it existed).") 
 
     # Copy mapper and reducer scripts to the namenode container
     run_command(["docker", "compose", "cp", map_script, f"{HDFS_NAMENODE_HOST}:/tmp/mapper.py"])
@@ -67,7 +71,7 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
 
     # Build the Hadoop streaming command
     hadoop_streaming_cmd = [
-        "hdfs", "jar", "$HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar",
+        "hadoop", "jar", "$HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar",
         "-D", f"mapred.map.tasks={map_tasks}",
         "-D", f"mapred.reduce.tasks={reduce_tasks}",
         "-input", input_path,
@@ -78,7 +82,10 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
 
     # Execute the Hadoop streaming command inside the namenode container
     print("Submitting job via Hadoop Streaming...")
-    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST] + hadoop_streaming_cmd)
+    # Join the Hadoop streaming command parts into a single string                           
+    hadoop_streaming_full_cmd_str = " ".join(hadoop_streaming_cmd)                           
+    # Execute the Hadoop streaming command inside the namenode container via sh -c           
+    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "sh", "-c", hadoop_streaming_full_cmd_str]) 
     print("MapReduce job submitted successfully.")
 
 
