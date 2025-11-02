@@ -1,23 +1,6 @@
 name: honors1
 
 services:
-        server:
-               image: h1-server    
-               deploy:
-                       resources:
-                               limits:
-                                       memory: 3g
-
-        mysql:
-                image: p4-mysql
-                hostname: mysql
-                environment:
-                        MYSQL_ROOT_PASSWORD: abc
-                        MYSQL_DATABASE: CS544
-                deploy:
-                        resources:
-                                limits:
-                                        memory: 1g
         nn:
                 image: h1-nn
                 hostname: boss
@@ -28,7 +11,7 @@ services:
         dn:
                 image: h1-dn
                 deploy:
-                        replicas: 3
+                        replicas: 4
                         resources:
                                 limits:
                                         memory: 1g
