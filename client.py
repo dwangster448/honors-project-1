@@ -61,9 +61,20 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
     # print(f"  Map Tasks: {map_tasks}")
     # print(f"  Reduce Tasks: {reduce_tasks}")
     
-    print(f"Checking and deleting existing HDFS output directory: {output_path}")            
-    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-rm", "-r", "-skipTrash", output_path])                                                                  
-    print("Previous output directory cleared (if it existed).") 
+    print(f"Checking and deleting existing HDFS output directory: {output_path}")
+
+    # Check if the output directory exists before attempting to delete it
+    check_cmd = ["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-test", "-d", output_path]
+    print(f"Executing: {' '.join(check_cmd)}")
+    # Use subprocess.run directly with check=False to handle non-existent directory gracefully
+    result = subprocess.run(check_cmd, capture_output=True)
+
+    if result.returncode == 0: # Directory exists
+        print(f"Output directory '{output_path}' exists. Deleting it.")
+        run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-rm", "-r", "-skipTrash", output_path])
+        print("Previous output directory cleared.")
+    else:
+        print(f"Output directory '{output_path}' does not exist or is not a directory. Proceeding.")
 
     # Copy mapper and reducer scripts to the namenode container
     run_command(["docker", "compose", "cp", map_script, f"{HDFS_NAMENODE_HOST}:/tmp/mapper.py"])
