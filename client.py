@@ -64,9 +64,11 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
     else:
         print(f"Output directory '{output_path}' does not exist or is not a directory. Proceeding.")
 
-    # Copy mapper and reducer scripts to the namenode container
+    # Copy mapper, reducer, and Protobuf message definition scripts to the namenode container
     run_command(["docker", "compose", "cp", map_script, f"{HDFS_NAMENODE_HOST}:/tmp/mapper.py"])
     run_command(["docker", "compose", "cp", reduce_script, f"{HDFS_NAMENODE_HOST}:/tmp/reducer.py"])
+    # Copy the generated Protobuf Python file to /tmp as well so it's available to mapper/reducer
+    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "cp", "/mr_messages_pb2.py", "/tmp/mr_messages_pb2.py"])
 
     # --- ABSOLUTE PATH FIX ---
     # Replace $HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar with a 
