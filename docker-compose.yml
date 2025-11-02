@@ -1,8 +1,8 @@
-name: p4
+name: honors1
 
 services:
         server:
-               image: p4-server    
+               image: h1-server    
                deploy:
                        resources:
                                limits:
@@ -19,14 +19,14 @@ services:
                                 limits:
                                         memory: 1g
         nn:
-                image: p4-nn
+                image: h1-nn
                 hostname: boss
                 deploy:
                         resources:
                                 limits:
                                         memory: 1g
         dn:
-                image: p4-dn
+                image: h1-dn
                 deploy:
                         replicas: 3
                         resources:
