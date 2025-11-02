@@ -14,14 +14,15 @@ def run_command(cmd, check_output=False):
         if check_output:
             return subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True).strip()
         else:
-            subprocess.run(cmd, check=True, text=True, capture_output=True)
+            # Setting capture_output=False so the Hadoop/YARN logs print directly
+            subprocess.run(cmd, check=True, text=True) 
         print("Command executed successfully.")
     except subprocess.CalledProcessError as e:
         print(f"Error executing command: {e}")
-        print(f"Stdout/Stderr: {e.stdout}")
+        # The output is often too long for clean display; we rely on the direct output above
         sys.exit(1)
     except FileNotFoundError:
-        print(f"Error: Command '{cmd[0]}' not found. Is Hadoop in your PATH?")
+        print(f"Error: Command '{cmd[0]}' not found. Is Docker/Docker Compose installed?")
         sys.exit(1)
 
 def upload_file(source_path, dest_path):
@@ -48,25 +49,12 @@ def upload_file(source_path, dest_path):
 def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, reduce_tasks):
     """
     Submits a MapReduce job to the YARN ResourceManager using Hadoop Streaming.
-    Requires the mapper.py and reducer.py to be accessible by the HDFS namenode container
-    (or workers, typically distributed via -files option).
-    For simplicity, we'll assume they are available in the namenode container's current working directory
-    for this example, or copied into HDFS.
     """
-    # print("Submitting MapReduce job with the following parameters:")
-    # print(f"  Map Script: {map_script}")
-    # print(f"  Reduce Script: {reduce_script}")
-    # print(f"  Input Path: {input_path}")
-    # print(f"  Output Path: {output_path}")
-    # print(f"  Map Tasks: {map_tasks}")
-    # print(f"  Reduce Tasks: {reduce_tasks}")
-    
     print(f"Checking and deleting existing HDFS output directory: {output_path}")
 
     # Check if the output directory exists before attempting to delete it
     check_cmd = ["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-test", "-d", output_path]
     print(f"Executing: {' '.join(check_cmd)}")
-    # Use subprocess.run directly with check=False to handle non-existent directory gracefully
     result = subprocess.run(check_cmd, capture_output=True)
 
     if result.returncode == 0: # Directory exists
@@ -80,9 +68,16 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
     run_command(["docker", "compose", "cp", map_script, f"{HDFS_NAMENODE_HOST}:/tmp/mapper.py"])
     run_command(["docker", "compose", "cp", reduce_script, f"{HDFS_NAMENODE_HOST}:/tmp/reducer.py"])
 
+    # --- ABSOLUTE PATH FIX ---
+    # Replace $HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar with a 
+    # common absolute path to avoid shell variable expansion issues in 'docker compose exec'.
+    # NOTE: If this path is still incorrect for your specific container image, 
+    # you may need to adjust it (e.g., to /opt/hadoop/... or /usr/local/hadoop/...).
+    HADOOP_STREAMING_JAR_PATH = "/usr/local/hadoop/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar"
+
     # Build the Hadoop streaming command
     hadoop_streaming_cmd = [
-        "hadoop", "jar", "$HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar",
+        "hadoop", "jar", HADOOP_STREAMING_JAR_PATH,
         "-D", f"mapred.map.tasks={map_tasks}",
         "-D", f"mapred.reduce.tasks={reduce_tasks}",
         "-input", input_path,
@@ -93,10 +88,10 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
 
     # Execute the Hadoop streaming command inside the namenode container
     print("Submitting job via Hadoop Streaming...")
-    # Join the Hadoop streaming command parts into a single string                           
-    hadoop_streaming_full_cmd_str = " ".join(hadoop_streaming_cmd)                           
-    # Execute the Hadoop streaming command inside the namenode container via sh -c           
-    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "sh", "-c", hadoop_streaming_full_cmd_str]) 
+    
+    # Execute the command directly without 'sh -c'
+    full_exec_cmd = ["docker", "compose", "exec", HDFS_NAMENODE_HOST] + hadoop_streaming_cmd
+    run_command(full_exec_cmd) 
     print("MapReduce job submitted successfully.")
 
 
