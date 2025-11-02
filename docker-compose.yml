@@ -1,15 +1,15 @@
-name: ${PROJECT}
+name: p4
 
 services:
         server:
-               image: ${PROJECT}-server    
+               image: p4-server    
                deploy:
                        resources:
                                limits:
                                        memory: 3g
 
         mysql:
-                image: ${PROJECT}-mysql
+                image: p4-mysql
                 hostname: mysql
                 environment:
                         MYSQL_ROOT_PASSWORD: abc
@@ -19,14 +19,14 @@ services:
                                 limits:
                                         memory: 1g
         nn:
-                image: ${PROJECT}-nn
+                image: p4-nn
                 hostname: boss
                 deploy:
                         resources:
                                 limits:
                                         memory: 1g
         dn:
-                image: ${PROJECT}-dn
+                image: p4-dn
                 deploy:
                         replicas: 3
                         resources:
