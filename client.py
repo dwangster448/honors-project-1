@@ -84,8 +84,9 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
         "-D", f"mapred.reduce.tasks={reduce_tasks}",
         "-input", input_path,
         "-output", output_path,
-        "-mapper", "'PYTHONPATH=$PWD python3 /tmp/mapper.py'",
-        "-reducer", "'PYTHONPATH=$PWD python3 /tmp/reducer.py'"
+        "-cmdenv", "PYTHONPATH=$PWD",
+        "-mapper", "'python3 /tmp/mapper.py'",
+        "-reducer", "'python3 /tmp/reducer.py'"
     ]
 
     # Execute the Hadoop streaming command inside the namenode container
