@@ -1,39 +1,33 @@
 import sys
 import mr_messages_pb2
-from itertools import islice
+import base64
 
 def reducer():
     """
-    Reads interleaved, sorted, and grouped Key/Value protobuf messages from stdin.
-    Aggregates the counts for identical keys and prints the final word count.
+    Reads Base64-encoded, tab-separated Key and Value protobuf messages from stdin.
+    Aggregates the counts for identical keys and prints the final word count
+    in "word\tcount" format to stdout.
     """
     current_word = None
     current_count = 0
     
-    # Use sys.stdin.buffer to read the raw bytes.
-    # The mapper sends Key\nValue\nKey\nValue\n...
-    line_iter = sys.stdin.buffer
-
-    # We read one line (the Key) and then immediately read the next line (the Value)
-    while True:
+    for line in sys.stdin: # Read text lines from stdin
         try:
-            # Read and process the Key message
-            key_line = next(line_iter)
-            serialized_key = key_line.strip()
-            if not serialized_key:
-                continue
+            # Split the line into Base64-encoded key and value strings
+            b64_key_str, b64_value_str = line.strip().split('\t', 1)
 
+            # Base64 decode and parse the Key protobuf
+            serialized_key = base64.b64decode(b64_key_str)
             key_obj = mr_messages_pb2.Key()
             key_obj.ParseFromString(serialized_key)
             
-            # Read and process the corresponding Value message
-            value_line = next(line_iter)
-            serialized_value = value_line.strip()
-            
+            # Base64 decode and parse the Value protobuf
+            serialized_value = base64.b64decode(b64_value_str)
             value_obj = mr_messages_pb2.Value()
             value_obj.ParseFromString(serialized_value)
             
             # --- Aggregation Logic ---
+            # Hadoop Streaming sorts by key, so all identical keys come consecutively.
             if current_word is not None and current_word != key_obj.word:
                 # Output previous word's count if the key has changed
                 sys.stdout.write(f"{current_word}\t{current_count}\n")
@@ -42,12 +36,11 @@ def reducer():
             current_word = key_obj.word
             current_count += value_obj.count
 
-        except StopIteration:
-            # End of stream reached
-            break
+        except ValueError: # Handle cases where split() fails or b64decode fails
+            sys.stderr.write(f"Reducer parsing error: Malformed line '{line.strip()}'. Skipping.\n")
+            continue
         except Exception as e:
-            # Handle parsing errors or unexpected stream termination gracefully
-            sys.stderr.write(f"Reducer parsing error for message. Skipping. Details: {e}\n")
+            sys.stderr.write(f"Reducer processing error: {e}. Line: '{line.strip()}'. Skipping.\n")
             continue
 
     # Output the count for the last word processed
