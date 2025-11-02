@@ -73,7 +73,7 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
     # common absolute path to avoid shell variable expansion issues in 'docker compose exec'.
     # NOTE: If this path is still incorrect for your specific container image, 
     # you may need to adjust it (e.g., to /opt/hadoop/... or /usr/local/hadoop/...).
-    HADOOP_STREAMING_JAR_PATH = "/usr/local/hadoop/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar"
+    HADOOP_STREAMING_JAR_PATH = "/hadoop-3.3.6/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar"
 
     # Build the Hadoop streaming command
     hadoop_streaming_cmd = [
