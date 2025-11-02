@@ -1,2 +1,3 @@
 FROM h1-hdfs
 CMD export CLASSPATH=`$HADOOP_HOME/bin/hdfs classpath --glob` && yarn nodemanager
+

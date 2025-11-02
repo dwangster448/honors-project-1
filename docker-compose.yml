@@ -17,10 +17,9 @@ services:
                                         memory: 1g
         mrworker:
                 image: h1-mrworker
-                build:
-                        context: .
-                        dockerfile: Dockerfile.mrworker
-                command: export CLASSPATH=`$HADOOP_HOME/bin/hdfs classpath --glob` && yarn nodemanager
+                # build: #docker compose up builds 'h1-mrworker' by finding Dockerfile.mrworker in current directory than creating 4 containers of it
+                #         context: .
+                #         dockerfile: Dockerfile.mrworker
                 deploy:
                         replicas: 4
                         resources:
