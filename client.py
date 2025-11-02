@@ -85,8 +85,10 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
         "-input", input_path,
         "-output", output_path,
         "-cmdenv", "PYTHONPATH=$PWD",
-        "-mapper", "'python3 /tmp/mapper.py'",
-        "-reducer", "'python3 /tmp/reducer.py'"
+        # Explicitly ship the files to the distributed cache and refer to them by simple names
+        "-files", "/tmp/mapper.py,/tmp/reducer.py,/tmp/mr_messages_pb2.py",
+        "-mapper", "'python3 mapper.py'",
+        "-reducer", "'python3 reducer.py'"
     ]
 
     # Execute the Hadoop streaming command inside the namenode container
