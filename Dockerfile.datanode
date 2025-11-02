@@ -1,3 +1,4 @@
 FROM h1-hdfs
+ENV HADOOP_CONF_DIR=/hadoop-3.3.6/etc/hadoop
 CMD export CLASSPATH=`$HADOOP_HOME/bin/hdfs classpath --glob` && \
-    hdfs datanode -D dfs.datanode.data.dir=/var/datanode -fs hdfs://boss:9000
+    hdfs datanode

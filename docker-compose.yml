@@ -15,11 +15,21 @@ services:
                         resources:
                                 limits:
                                         memory: 1g
+        resourcemanager:
+                image: h1-resourcemanager
+                build:
+                        context: .
+                        dockerfile: Dockerfile.resourcemanager
+                hostname: resourcemanager
+                deploy:
+                        resources:
+                                limits:
+                                        memory: 1g
         mrworker:
                 image: h1-mrworker
-                # build: #docker compose up builds 'h1-mrworker' by finding Dockerfile.mrworker in current directory than creating 4 containers of it
-                #         context: .
-                #         dockerfile: Dockerfile.mrworker
+                build:
+                        context: .
+                        dockerfile: Dockerfile.mrworker
                 deploy:
                         replicas: 4
                         resources:

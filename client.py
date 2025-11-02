@@ -1,30 +1,57 @@
 import argparse
 import sys
+import subprocess
+import os
 
-# Placeholder for actual HDFS client interaction (e.g., via subprocess or a Python library)
-# Placeholder for gRPC interaction with the Boss
+HDFS_NAMENODE_HOST = "boss" # As defined in docker-compose.yml
+HDFS_NAMENODE_PORT = "9000"
+YARN_RESOURCEMANAGER_HOST = "resourcemanager" # As defined in docker-compose.yml
+
+def run_command(cmd, check_output=False):
+    """Helper to run shell commands."""
+    print(f"Executing: {' '.join(cmd)}")
+    try:
+        if check_output:
+            return subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True).strip()
+        else:
+            subprocess.run(cmd, check=True, text=True, capture_output=True)
+        print("Command executed successfully.")
+    except subprocess.CalledProcessError as e:
+        print(f"Error executing command: {e}")
+        print(f"Stdout/Stderr: {e.stdout}")
+        sys.exit(1)
+    except FileNotFoundError:
+        print(f"Error: Command '{cmd[0]}' not found. Is Hadoop in your PATH?")
+        sys.exit(1)
 
 def upload_file(source_path, dest_path):
     """
     Uploads a file from local filesystem to HDFS.
-    In a real implementation, this would use an HDFS client or a 'Boss' service.
+    Uses 'docker compose exec' to run the hdfs dfs -put command on the namenode container.
     """
     print(f"Uploading file from local: '{source_path}' to HDFS: '{dest_path}'")
-    print("This would typically involve 'hdfs dfs -put' or a Python HDFS client.")
-    # Example: You might run a shell command like:
-    # import subprocess
-    # try:
-    #     subprocess.run(["hdfs", "dfs", "-put", source_path, dest_path], check=True)
-    #     print("File uploaded successfully.")
-    # except subprocess.CalledProcessError as e:
-    #     print(f"Error uploading file: {e}")
-    #     sys.exit(1)
+    # Ensure the destination directory exists in HDFS
+    dest_dir = os.path.dirname(dest_path)
+    if dest_dir and dest_dir != "/":
+        run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-mkdir", "-p", dest_dir])
+
+    # Copy the local file into the namenode container's /tmp directory first
+    # This assumes client.py is run from the root of the project
+    run_command(["docker", "compose", "cp", source_path, f"{HDFS_NAMENODE_HOST}:/tmp/input_file"])
+    
+    # Then move it from the namenode container's /tmp to HDFS
+    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-put", "-f", "/tmp/input_file", dest_path])
+    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "rm", "/tmp/input_file"]) # Clean up temp file in container
+    print("File uploaded successfully to HDFS.")
 
 
 def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, reduce_tasks):
     """
-    Submits a MapReduce job to the 'Boss' service.
-    In a real implementation, this would use gRPC to communicate job details.
+    Submits a MapReduce job to the YARN ResourceManager using Hadoop Streaming.
+    Requires the mapper.py and reducer.py to be accessible by the HDFS namenode container
+    (or workers, typically distributed via -files option).
+    For simplicity, we'll assume they are available in the namenode container's current working directory
+    for this example, or copied into HDFS.
     """
     print("Submitting MapReduce job with the following parameters:")
     print(f"  Map Script: {map_script}")
@@ -33,8 +60,26 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
     print(f"  Output Path: {output_path}")
     print(f"  Map Tasks: {map_tasks}")
     print(f"  Reduce Tasks: {reduce_tasks}")
-    print("This would typically involve a gRPC call to the 'Boss' service.")
-    # Example: You would send these parameters via a gRPC stub to your Boss service.
+
+    # Copy mapper and reducer scripts to the namenode container
+    run_command(["docker", "compose", "cp", map_script, f"{HDFS_NAMENODE_HOST}:/tmp/mapper.py"])
+    run_command(["docker", "compose", "cp", reduce_script, f"{HDFS_NAMENODE_HOST}:/tmp/reducer.py"])
+
+    # Build the Hadoop streaming command
+    hadoop_streaming_cmd = [
+        "hdfs", "jar", "$HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar",
+        "-D", f"mapred.map.tasks={map_tasks}",
+        "-D", f"mapred.reduce.tasks={reduce_tasks}",
+        "-input", input_path,
+        "-output", output_path,
+        "-mapper", "python3 /tmp/mapper.py",
+        "-reducer", "python3 /tmp/reducer.py"
+    ]
+
+    # Execute the Hadoop streaming command inside the namenode container
+    print("Submitting job via Hadoop Streaming...")
+    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST] + hadoop_streaming_cmd)
+    print("MapReduce job submitted successfully.")
 
 
 def main():
@@ -44,14 +89,14 @@ def main():
     # Upload command
     upload_parser = subparsers.add_parser('upload', help='Upload a file to HDFS')
     upload_parser.add_argument('--source', required=True, help='Source path on local filesystem')
-    upload_parser.add_argument('--dest', required=True, help='Destination path on HDFS (e.g., hdfs://namenode:9000/data.parquet)')
+    upload_parser.add_argument('--dest', required=True, help='Destination path on HDFS (e.g., /data.txt)')
 
     # Submit command
     submit_parser = subparsers.add_parser('submit', help='Submit a MapReduce job')
-    submit_parser.add_argument('--map_script', required=True, help='Path to the mapper script')
-    submit_parser.add_argument('--reduce_script', required=True, help='Path to the reducer script')
-    submit_parser.add_argument('--input_path', required=True, help='HDFS input path for the job (e.g., hdfs://namenode:9000/data.txt)')
-    submit_parser.add_argument('--output_path', required=True, help='HDFS output path for the job (e.g., hdfs://namenode:9000/results.parquet)')
+    submit_parser.add_argument('--map_script', required=True, help='Path to the mapper script (e.g., ./mapper.py)')
+    submit_parser.add_argument('--reduce_script', required=True, help='Path to the reducer script (e.g., ./reducer.py)')
+    submit_parser.add_argument('--input_path', required=True, help='HDFS input path for the job (e.g., /user/input/data.txt)')
+    submit_parser.add_argument('--output_path', required=True, help='HDFS output path for the job (e.g., /user/output/results)')
     submit_parser.add_argument('--map_tasks', type=int, default=1, help='Number of map tasks')
     submit_parser.add_argument('--reduce_tasks', type=int, default=1, help='Number of reduce tasks')
 
