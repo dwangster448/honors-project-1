@@ -1,16 +1,13 @@
 import sys
 import mr_messages_pb2
 import base64
-import pyarrow as pa
-import pyarrow.parquet as pq
 
 def reducer():
     """
     Reads Base64-encoded, tab-separated Key and Value protobuf messages from stdin.
-    Aggregates the counts for identical keys and produces MapReduce output
-    in Parquet format to stdout.
+    Aggregates the counts for identical keys and prints the final word count
+    in "word\tcount" format to stdout.
     """
-    aggregated_data = [] # List to store dictionaries of {'word': ..., 'count': ...}
     current_word = None
     current_count = 0
     
@@ -32,8 +29,8 @@ def reducer():
             # --- Aggregation Logic ---
             # Hadoop Streaming sorts by key, so all identical keys come consecutively.
             if current_word is not None and current_word != key_obj.word:
-                # Append previous word's count to aggregated data if the key has changed
-                aggregated_data.append({'word': current_word, 'count': current_count})
+                # Output previous word's count if the key has changed
+                sys.stdout.write(f"{current_word}\t{current_count}\n")
                 current_count = 0 # Reset count for the new key
 
             current_word = key_obj.word
@@ -46,24 +43,9 @@ def reducer():
             sys.stderr.write(f"Reducer processing error: {e}. Line: '{line.strip()}'. Skipping.\n")
             continue
 
-    # Append the count for the last word processed
+    # Output the count for the last word processed
     if current_word is not None:
-        aggregated_data.append({'word': current_word, 'count': current_count})
-
-    # Convert aggregated data to PyArrow Table and write to Parquet
-    if aggregated_data:
-        # Define schema for the Parquet file
-        schema = pa.schema([
-            pa.field('word', pa.string()),
-            pa.field('count', pa.int32())
-        ])
-        
-        # Create a PyArrow Table from the list of dictionaries
-        table = pa.Table.from_pylist(aggregated_data, schema=schema)
-        
-        # Write the table to stdout.buffer as a Parquet file.
-        # Hadoop Streaming will capture this binary output and write it to the HDFS output file.
-        pq.write_table(table, sys.stdout.buffer)
+        sys.stdout.write(f"{current_word}\t{current_count}\n")
 
 if __name__ == "__main__":
     reducer()
