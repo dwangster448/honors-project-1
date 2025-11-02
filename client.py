@@ -84,15 +84,16 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
         "-D", f"mapred.reduce.tasks={reduce_tasks}",
         "-input", input_path,
         "-output", output_path,
-        "-mapper", "bash -c 'PYTHONPATH=$PWD python3 /tmp/mapper.py'",
-        "-reducer", "bash -c 'PYTHONPATH=$PWD python3 /tmp/reducer.py'"
+        "-mapper", "PYTHONPATH=$PWD python3 /tmp/mapper.py",
+        "-reducer", "PYTHONPATH=$PWD python3 /tmp/reducer.py"
     ]
 
     # Execute the Hadoop streaming command inside the namenode container
     print("Submitting job via Hadoop Streaming...")
     
-    # Execute the command using sh -c to ensure shell variable expansion for PYTHONPATH
-    # and to correctly handle the command string with spaces.
+    # Execute the command using bash -c to ensure shell variable expansion like $PWD 
+    # (if used in future args) and to correctly handle the full command string.
+    # The mapper/reducer arguments themselves will be executed by a shell on the task nodes.
     hadoop_streaming_full_cmd_str = " ".join(hadoop_streaming_cmd)
     full_exec_cmd = ["docker", "compose", "exec", HDFS_NAMENODE_HOST, "bash", "-c", hadoop_streaming_full_cmd_str]
     run_command(full_exec_cmd) 
