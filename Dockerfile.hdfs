@@ -12,8 +12,8 @@ ENV HADOOP_CONF_DIR=/hadoop-3.3.6/etc/hadoop
 # Copy Hadoop configurations
 COPY hadoop/etc/hadoop /hadoop-3.3.6/etc/hadoop
 
-# gRPC dependencies
-RUN pip install --break-system-packages grpcio grpcio-tools
+# gRPC and Protobuf dependencies
+RUN pip install --break-system-packages grpcio grpcio-tools protobuf
 
 COPY mr_messages.proto /mr_messages.proto
 RUN python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. mr_messages.proto
