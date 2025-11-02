@@ -3,7 +3,7 @@
 <configuration>
     <property>
         <name>fs.defaultFS</name>
-        <value>hdfs://boss:9000</value>
+        <value>hdfs://nn:9000</value>
     </property>
     <property>
         <name>hadoop.tmp.dir</name>
