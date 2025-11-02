@@ -77,16 +77,17 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
     # you may need to adjust it (e.g., to /opt/hadoop/... or /usr/local/hadoop/...).
     HADOOP_STREAMING_JAR_PATH = "/hadoop-3.3.6/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar"
 
-    # Build the Hadoop streaming command
+    # Build the Hadoop streaming command, ensuring generic options come first
     hadoop_streaming_cmd = [
         "hadoop", "jar", HADOOP_STREAMING_JAR_PATH,
         "-D", f"mapred.map.tasks={map_tasks}",
         "-D", f"mapred.reduce.tasks={reduce_tasks}",
+        # Generic option to ship files to the distributed cache
+        "-files", "/tmp/mapper.py,/tmp/reducer.py,/tmp/mr_messages_pb2.py",
+        # Streaming-specific options
         "-input", input_path,
         "-output", output_path,
         "-cmdenv", "PYTHONPATH=$PWD",
-        # Explicitly ship the files to the distributed cache and refer to them by simple names
-        "-files", "/tmp/mapper.py,/tmp/reducer.py,/tmp/mr_messages_pb2.py",
         "-mapper", "'python3 mapper.py'",
         "-reducer", "'python3 reducer.py'"
     ]
