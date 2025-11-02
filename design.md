@@ -7,7 +7,7 @@ File upload from local to HDFS
 ```
 ./client.py upload \
     -- source ./input.txt 
-    -- dest hdfs://namenode:9000/data.txt
+    -- dest hdfs://namenode:9000/data.parquet
 ```
 Workflow begins with a copy of the local data on the HDFS cluster. 
 
@@ -17,7 +17,7 @@ Submitting MapReduce Jobs
     --map_script ./mapper.py \
     --reduce_script ./reducer.py \
     --input_path hdfs://namenode:9000/data.txt \
-    --output_path hdfs://namenode:9000/results.txt \
+    --output_path hdfs://namenode:9000/results.parquet \
     --map_tasks 8 \
     --reduce_tasks 4
 ```
