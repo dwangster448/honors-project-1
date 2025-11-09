@@ -50,7 +50,7 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
     """
     Submits a MapReduce job to the YARN ResourceManager using Hadoop Streaming.
     """
-    print(f"Checking and deleting existing HDFS output directory: {output_path}")
+    #print(f"Checking and deleting existing HDFS output directory: {output_path}")
 
     # Check if the output directory exists before attempting to delete it
     check_cmd = ["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-test", "-d", output_path]
@@ -58,21 +58,19 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
     result = subprocess.run(check_cmd, capture_output=True)
 
     if result.returncode == 0: # Directory exists
-        print(f"Output directory '{output_path}' exists. Deleting it.")
+        #print(f"Output directory '{output_path}' exists. Deleting it.")
         run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-rm", "-r", "-skipTrash", output_path])
-        print("Previous output directory cleared.")
+        #print("Previous output directory cleared.")
     else:
         print(f"Output directory '{output_path}' does not exist or is not a directory. Proceeding.")
 
     # Copy mapper, reducer, and Protobuf message definition scripts to the namenode container
     run_command(["docker", "compose", "cp", map_script, f"{HDFS_NAMENODE_HOST}:/tmp/mapper.py"])
     run_command(["docker", "compose", "cp", reduce_script, f"{HDFS_NAMENODE_HOST}:/tmp/reducer.py"])
+    # run_command(["docker", "compose", "cp", "./mr_messages_pb2.py", f"{HDFS_NAMENODE_HOST}:/tmp/mr_messages_pb2.py"])
     # Copy the generated Protobuf Python file to /tmp as well so it's available to mapper/reducer
     run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "cp", "/mr_messages_pb2.py", "/tmp/mr_messages_pb2.py"])
 
-    # --- ABSOLUTE PATH FIX ---
-    # Replace $HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar with a 
-    # common absolute path to avoid shell variable expansion issues in 'docker compose exec'.
     # NOTE: If this path is still incorrect for your specific container image, 
     # you may need to adjust it (e.g., to /opt/hadoop/... or /usr/local/hadoop/...).
     HADOOP_STREAMING_JAR_PATH = "/hadoop-3.3.6/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar"
@@ -83,17 +81,17 @@ def submit_job(map_script, reduce_script, input_path, output_path, map_tasks, re
         "-D", f"mapred.map.tasks={map_tasks}",
         "-D", f"mapred.reduce.tasks={reduce_tasks}",
         # Generic option to ship files to the distributed cache
-        "-files", "/tmp/mapper.py,/tmp/reducer.py,/tmp/mr_messages_pb2.py",
+        "-files", "/tmp/mapper.py,/tmp/reducer.py,/tmp/mr_messages_pb2.py", #Location of files in namdenode (nn)
         # Streaming-specific options
         "-input", input_path,
         "-output", output_path,
-        "-cmdenv", "PYTHONPATH=$PWD",
+        "-cmdenv", "PYTHONPATH=.", #helps find files and scripts to run NM's task
         "-mapper", "'python3 mapper.py'",
         "-reducer", "'python3 reducer.py'"
     ]
 
     # Execute the Hadoop streaming command inside the namenode container
-    print("Submitting job via Hadoop Streaming...")
+    #print("Submitting job via Hadoop Streaming...")
     
     # Execute the command using bash -c to ensure shell variable expansion like $PWD 
     # (if used in future args) and to correctly handle the full command string.
