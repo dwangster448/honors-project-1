@@ -46,8 +46,11 @@ message Value {
 
 ## Tests
 I will first test the consistency of a simple test file across the full pipeline within the MapReduce program.
+
 I will also test the performance of the MapReduce program at various file sizes. 
+
 I will also test the performance of the MapReduce program given different worker specification in the submission phase.
+
 I will also test the performance of the MapReduce program given various replication sizes of the input file.
 
 ## Special Feature: Implementation of Same Container DataNode and Workers
