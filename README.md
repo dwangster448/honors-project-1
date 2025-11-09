@@ -19,7 +19,7 @@ python3 client.py submit --map_script mapper.py --reduce_script reducer.py --inp
 
 # Test performance based on data size
 ## Test combined architecture
-Test the performance of either architecture. NOTE: --architecture is just convenient for outputting plots and files
+Test the performance of either architecture. Note: --architecture is just convenient for outputting plots and files
 
 ```
 python3 performance_tester.py --sizes 10,50,100 --map_tasks 4 --reduce_tasks 2 --architecture combined
@@ -29,6 +29,8 @@ python3 performance_tester.py --sizes 10,50,100 --map_tasks 4 --reduce_tasks 2 -
 ```
 python3 performance_tester.py --sizes 10,50,100 --map_tasks 4 --reduce_tasks 2 --architecture separated
 ```
+
+Note: actual sizes vary based on an aggregate of predicted total word count. Using the same sizes for either architecture will yield same ending sizes
 
 ## Compare the two results in one plot
 Note: --combined-file and --separated-file are file paths. --output is the output file name
