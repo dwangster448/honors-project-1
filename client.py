@@ -24,8 +24,14 @@ def run_command(cmd, check_output=False):
     except FileNotFoundError:
         print(f"Error: Command '{cmd[0]}' not found. Is Docker/Docker Compose installed?")
         sys.exit(1)
+        
+def set_replication_factor(hdfs_path, factor):
+    """Sets the replication factor for a file or directory on HDFS."""
+    #print(f"Setting replication factor for '{hdfs_path}' to {factor}...")
+    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-setrep", "-R", str(factor), hdfs_path])
+    print(f"Replication factor successfully set to {factor}.")
 
-def upload_file(source_path, dest_path):
+def upload_file(source_path, dest_path, repl_factor):
     """
     Uploads a file from local filesystem to HDFS.
     Uses 'docker compose exec' to run the hdfs dfs -put command on the namenode container.
@@ -36,13 +42,12 @@ def upload_file(source_path, dest_path):
     if dest_dir and dest_dir != "/":
         run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-mkdir", "-p", dest_dir])
 
-    # Copy the local file into the namenode container's /tmp directory first
-    # This assumes client.py is run from the root of the project
     run_command(["docker", "compose", "cp", source_path, f"{HDFS_NAMENODE_HOST}:/tmp/input_file"])
     
-    # Then move it from the namenode container's /tmp to HDFS
     run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "hdfs", "dfs", "-put", "-f", "/tmp/input_file", dest_path])
-    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "rm", "/tmp/input_file"]) # Clean up temp file in container
+    run_command(["docker", "compose", "exec", HDFS_NAMENODE_HOST, "rm", "/tmp/input_file"])
+    
+    set_replication_factor(dest_path, repl_factor)
     print("File uploaded successfully to HDFS.")
 
 
@@ -110,6 +115,7 @@ def main():
     upload_parser = subparsers.add_parser('upload', help='Upload a file to HDFS')
     upload_parser.add_argument('--source', required=True, help='Source path on local filesystem')
     upload_parser.add_argument('--dest', required=True, help='Destination path on HDFS (e.g., /data.txt)')
+    upload_parser.add_argument('--repl_factor', type=int, default=1, help='HDFS replication factor for the uploaded file (e.g., 1, 2, or 3)')
 
     # Submit command
     submit_parser = subparsers.add_parser('submit', help='Submit a MapReduce job')
@@ -123,7 +129,7 @@ def main():
     args = parser.parse_args()
 
     if args.command == 'upload':
-        upload_file(args.source, args.dest)
+        upload_file(args.source, args.dest, args.repl_factor)
     elif args.command == 'submit':
         submit_job(args.map_script, args.reduce_script, args.input_path, args.output_path, args.map_tasks, args.reduce_tasks)
     else:

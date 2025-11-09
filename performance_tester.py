@@ -235,7 +235,7 @@ if __name__ == '__main__':
     parser.add_argument('--reduce_tasks', type=int, default=1, help='Fixed number of reduce tasks for the test.')
     parser.add_argument('--sizes', type=str, default="1,5,10", 
                         help='Comma-separated list of input file sizes in MB to test (e.g., 1,5,10,20).')
-    parser.add_argument('--architecture', type=str, choices=['combined', 'separated'], required=True,
+    parser.add_argument('--profile', type=str, choices=['combined', 'separated'], required=True,
                         help='Which architecture to test: "combined" or "separated"')
 
     args = parser.parse_args()
@@ -251,15 +251,15 @@ if __name__ == '__main__':
     print("MAPREDUCE PERFORMANCE TESTING")
     print(f"Test Parameters: Map Tasks={args.map_tasks}, Reduce Tasks={args.reduce_tasks}")
     print(f"Input Sizes to Test (MB): {test_sizes_mb}")
-    print(f"Architecture: {args.architecture}")
+    print(f"Architecture: {args.profile}")
     print("NOTE: Ensure Docker Compose is running with the correct architecture before starting!")
     print("NOTE: Ensure 'mapper.py', 'reducer.py', and 'mr_messages_pb2.py' are in the current directory.")
     print("="*70)
 
     # Run performance tests
-    results = run_performance_test(test_sizes_mb, args.map_tasks, args.reduce_tasks, args.architecture)
+    results = run_performance_test(test_sizes_mb, args.map_tasks, args.reduce_tasks, args.profile)
 
     # Plot results
-    plot_results(results, args.map_tasks, args.reduce_tasks, test_sizes_mb, args.architecture)
+    plot_results(results, args.map_tasks, args.reduce_tasks, test_sizes_mb, args.profile)
 
     print("\nBENCHMARK COMPLETE.")

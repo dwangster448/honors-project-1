@@ -130,10 +130,10 @@ def validate_output(hdfs_output_path):
 
     # 3. Compare with expected output
     if Counter(actual_output) == Counter(EXPECTED_OUTPUT):
-        print("\n✅ VALIDATION SUCCESS: Actual output matches the expected result.")
+        print("\nVALIDATION SUCCESS: Actual output matches the expected result.")
         return True, actual_output
     else:
-        print("\n❌ VALIDATION FAILURE: Output mismatch!")
+        print("\nVALIDATION FAILURE: Output mismatch!")
         print("Expected:", json.dumps(EXPECTED_OUTPUT, indent=2, sort_keys=True))
         print("Actual:", json.dumps(actual_output, indent=2, sort_keys=True))
         return False, actual_output
