@@ -5,21 +5,19 @@ Design Decisions
 ### Client Interface
 File upload from local to HDFS
 ```
-./client.py upload \
-    -- source ./input.txt 
-    -- dest hdfs://nn:9000/data.txt
+python3 client.py upload -- source input.txt -- dest /data.txt --repl_factor 3
 ```
 Workflow begins with a copy of the local data on the HDFS cluster. 
 
 Submitting MapReduce Jobs
 ```
-./client.py submit submit \
-    --map_script ./mapper.py \
-    --reduce_script ./reducer.py \
-    --input_path hdfs://nn:9000/data.txt \
-    --output_path hdfs://nn:9000/results.parquet \
-    --map_tasks 8 \
-    --reduce_tasks 4
+python3 client.py submit \
+    --map_script mapper.py \
+    --reduce_script reducer.py \
+    --input_path /data.txt \
+    --output_path /results.txt \
+    --map_tasks 4 \
+    --reduce_tasks 2
 ```
 
 - Implementation Language - Python 3.12+
@@ -47,16 +45,22 @@ message Value {
 ```
 
 ## Tests
-I will be using the WordCount job with a large input file. This test checks consistency with a predetermined expected output. Certain tests will manually kill workers to determine whether workers can properly reassign tasks.
+I will first test the consistency of a simple test file across the full pipeline within the MapReduce program.
+I will also test the performance of the MapReduce program at various file sizes. 
+I will also test the performance of the MapReduce program given different worker specification in the submission phase.
+I will also test the performance of the MapReduce program given various replication sizes of the input file.
 
 ## Special Feature: Implementation of Same Container DataNode and Workers
-I will execute the job across varying input sizes via implementing a combined container of datanode and MapReduce worker.
+I will implement a combined container of datanode and MapReduce worker. 
+The said mentioned three performance tests can be ran between the default and special featured version of mapreduce architecture
 
 Measurements:
-Total Job Latency: Time from Boss receiving client job to final output being written
-Shuffle Data Volume: Total bytes transferred between Map Workers and Reduce Workers during the Shuffle phase.
+Total Job Latency (Execution Time): Time from Boss receiving client job to final output being written
 
 #### Plots 
-Job Latency vs. Input Size
+Job Latency (Execution Time) vs. File Input Size between each MapReduce architecture
 
-Data Reduction in Shuffle Phase vs. Input Size
+Job Latency (Execution Time) vs. Worker Allocation Size
+
+Job Latency (Execution Time) vs. Replication size
+
