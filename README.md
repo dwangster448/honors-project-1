@@ -7,14 +7,14 @@ NOTE: may need to chmod u+x build.sh
 
 # client program commands
 ```
-python3 client.py upload --source large_input.txt --dest /large_test_data.txt --repl_factor 3
+python3 client.py upload --source input.txt --dest /test_data.txt --repl_factor 3
 
-python3 client.py submit --map_script mapper.py --reduce_script reducer.py --input_path /large_test_data.txt --output_path /large_output --map_tasks 4 --reduce_tasks 2
+python3 client.py submit --map_script mapper.py --reduce_script reducer.py --input_path /test_data.txt --output_path /output --map_tasks 4 --reduce_tasks 2
 ```
 
 # Before testing, compose using
 `docker compose --profile combined up -d`
-# OR
+or
 `docker compose --profile separated up -d`
 
 May need to wait a couple of seconds before running tests to allow containers to fully start up
