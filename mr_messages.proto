@@ -1,9 +1,17 @@
 syntax = "proto3";
 
-message Key {
-  string word = 1;
+service GenerateWork {
+  rpc GenerateMap (Code) returns (Location);
 }
 
-message Value {
-  int32 count = 1;
+message Code {
+  string code = 1;
+  string file = 2;
 }
+
+message Location {
+  string state = 1;
+  repeated string locations = 2;
+}
+
+
