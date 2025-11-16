@@ -1,34 +1,35 @@
-name: honors1
+name: h1
 
 services:
         nn:
                 image: h1-nn
                 hostname: boss
+                ports:
+                - "127.0.0.1:9870:9870"
                 deploy:
                         resources:
                                 limits:
                                         memory: 1g
-        resourcemanager:
-                image: h1-resourcemanager
-                build:
-                        context: .
-                        dockerfile: Dockerfile.resourcemanager
-                hostname: resourcemanager
-                deploy:
-                        resources:
-                                limits:
-                                        memory: 1g
-
-        #Plain HDFS Isolated Resources
-        #docker compose --profile separated up -d
         dn:
                 image: h1-dn
-                profiles: ["separated"]
                 deploy:
                         replicas: 4
                         resources:
                                 limits:
                                         memory: 1g
+        # resourcemanager:
+        #         image: h1-resourcemanager
+        #         build:
+        #                 context: .
+        #                 dockerfile: Dockerfile.resourcemanager
+        #         hostname: resourcemanager
+        #         deploy:
+        #                 resources:
+        #                         limits:
+        #                                 memory: 1g
+
+        #Plain HDFS Isolated Resources
+        #docker compose --profile separated up -d
         mrworker:
                 image: h1-mrworker
                 profiles: ["separated"]
