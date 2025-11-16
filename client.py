@@ -12,8 +12,10 @@ from hdfs import InsecureClient
 
 MB = 1024 * 1024
 
-fs = pa.fs.HadoopFileSystem("boss", 9000)
-client = InsecureClient('http://localhost:9000')
+# For pyarrow, connect to the HDFS RPC port (9000) on localhost
+fs = pa.fs.HadoopFileSystem("localhost", 9000)
+# For hdfs.InsecureClient (WebHDFS), connect to the WebHDFS HTTP port (9870) on localhost
+client = InsecureClient('http://localhost:9870')
 
 def run_command(cmd, check_output=False):
     """Helper to run shell commands."""
@@ -34,16 +36,15 @@ def run_command(cmd, check_output=False):
         sys.exit(1)
         
 
-def upload_file(source_path: str, content: str):
-    print(f"/{source_path}")
-    # with fs.open(f"{source_path}", 'wb') as f:
-    client.upload(f"/{source_path}", source_path, overwrite=True)
-    # with open(source_path, 'r') as file:
-    #     with fs.open_output_stream(f"/{source_path}", overwrite=True) as hdfs_file:
-    #         buffer = file.read()
-    #         hdfs_file.write(buffer)
-        
-    print("File uploaded successfully to HDFS.")
+def upload_file(local_source_path: str, hdfs_dest_path: str, replication_factor: int):
+    print(f"Uploading local file '{local_source_path}' to HDFS path '{hdfs_dest_path}' with replication factor {replication_factor}")
+    try:
+        # The hdfs client takes the HDFS destination path and the local source path
+        client.upload(hdfs_dest_path, local_source_path, overwrite=True, replication=replication_factor)
+        print("File uploaded successfully to HDFS.")
+    except Exception as e:
+        print(f"Error uploading file: {e}")
+        sys.exit(1)
 
 def parse_mr(filename: str):
     try:
@@ -83,19 +84,21 @@ def main():
 
     args = parser.parse_args()
 
-    # if args.command == 'upload':
-    #     upload_file(args.source, args.dest, args.repl_factor)
-    # elif args.command == 'submit':
-    #     submit_job(args.map_script, args.reduce_script, args.input_path, args.output_path, args.map_tasks, args.reduce_tasks)
-    # else:
-    #     parser.print_help()
-    #     sys.exit(1)
-    
-    program_string = parse_mr("mr.py")
-    dummy_content = "hello world there how are you"
-    
-    upload_file("input.txt", dummy_content)
-    # submit_job(program_string) 
+    if args.command == 'upload':
+        # Ensure the local source file exists before attempting to upload
+        if not os.path.exists(args.source):
+            print(f"Error: Local file '{args.source}' not found.")
+            sys.exit(1)
+        upload_file(args.source, args.dest, args.repl_factor)
+    elif args.command == 'submit':
+        # This part requires further implementation to align with submit_job(code: str)
+        # and the args provided. For now, it's a placeholder.
+        print("Submit command is not fully implemented yet.")
+        sys.exit(1)
+    else:
+        # If no command is provided or an unrecognized command, print help and exit.
+        parser.print_help()
+        sys.exit(1)
 
 if __name__ == '__main__':
     main()

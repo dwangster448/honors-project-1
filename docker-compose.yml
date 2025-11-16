@@ -5,7 +5,8 @@ services:
                 image: h1-nn
                 hostname: boss
                 ports:
-                - "127.0.0.1:9870:9870"
+                - "127.0.0.1:9870:9870" # WebHDFS UI and REST API
+                - "127.0.0.1:9000:9000" # HDFS RPC port for client connections
                 deploy:
                         resources:
                                 limits:
