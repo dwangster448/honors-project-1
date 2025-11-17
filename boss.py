@@ -50,7 +50,7 @@ def parse_mr(function_name: str, code: str):
 
 def worker(code: str, content: str):    
     print("function: worker")
-    channel = grpc.insecure_channel("localhost:50051")
+    channel = grpc.insecure_channel("dn:50051")
     stub = mr_messages_pb2_grpc.GenerateWorkStub(channel)
     request = mr_messages_pb2.Code(code=code, file=content)
     resp = stub.GenerateMap(request) 
@@ -128,8 +128,8 @@ class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
             print("function_string",type(function_string))
             for i in range(mappers):
                 print(i)
-                # resp = worker(function_string, str(chunks[i]))
-                # print(resp)
+                resp = worker(function_string, str(chunks[i]))
+                print(resp)
             return boss_pb2.BossResponse(state="SUCCESS", locations=[])
         except Exception as e:
             print({e})

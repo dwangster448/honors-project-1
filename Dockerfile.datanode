@@ -1,4 +1,9 @@
 FROM h1-hdfs
-ENV HADOOP_CONF_DIR=/hadoop-3.3.6/etc/hadoop
+# ENV HADOOP_CONF_DIR=/hadoop-3.3.6/etc/hadoop
+
+COPY worker.py /worker.py
+
 CMD export CLASSPATH=`$HADOOP_HOME/bin/hdfs classpath --glob` && \
-    hdfs datanode -D dfs.datanode.data.dir=/var/datanode -fs hdfs://nn:9000
+    hdfs datanode -D dfs.datanode.data.dir=/var/datanode -fs hdfs://nn:9000 & \
+    python3 -u /worker.py > logs.txt
+
