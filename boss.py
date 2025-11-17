@@ -13,13 +13,14 @@ import io
 
 import pyarrow as pa
 import pyarrow.fs as fs
+hdfs = pa.fs.HadoopFileSystem("nn", 9000)
 
 # from hdfs import InsecureClient
 
-hdfs = pa.fs.HadoopFileSystem("nn", 9000)
 # client = InsecureClient('http://nn:9000')
 
 STATE = {"IDLE","INPROGRESS","COMPLETED"}
+WORKERS = {"worker-1":"IDLE","worker-2":"IDLE","worker-3":"IDLE","worker-4":"IDLE"}
 
 code = """
 def mapper(content):
@@ -48,13 +49,13 @@ def parse_mr(function_name: str, code: str):
     print("mapper", source_segment)
     return source_segment
 
-def worker(code: str, content: str):    
-    print("function: worker")
-    channel = grpc.insecure_channel("dn:50051")
+def worker(code: str, content: str, worker: str):    
+    channel = grpc.insecure_channel(f"{worker}:50051")
+    # channel = grpc.insecure_channel("localhost:50051")
     stub = mr_messages_pb2_grpc.GenerateWorkStub(channel)
+    print("sending request")
     request = mr_messages_pb2.Code(code=code, file=content)
     resp = stub.GenerateMap(request) 
-    # print(resp)
     return (resp)
     
 def split_file(file_path: str, num_chunks: int):
@@ -110,6 +111,12 @@ def assign(task: str, content: str):
             results.append(result.state)
         
     return (results)
+
+def select_worker(): #TODO lock atomicity when assigning worker to task
+    for worker, state in WORKERS.items():
+        if state == "IDLE" or state == "COMPLETED":
+            return worker
+    return None
         
 class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
     def BossRequest(self, request, context):
@@ -120,16 +127,36 @@ class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
         chunk_size=4096
         content = "hello world there how are you"
         # chunks = [['hello', 'world'], ['world', 'is'], ['beautiful', 'hello'], ['again']]
-        
+                
+        tasks = {}
         try:
+            #Start map tasks
             chunks = split_file(file_path, num_chunks)
-            print(chunks)
+            # print(chunks)
             function_string = parse_mr("mapper", client_code)
-            print("function_string",type(function_string))
+            # print("function_string",type(function_string))
+            
             for i in range(mappers):
                 print(i)
-                resp = worker(function_string, str(chunks[i]))
+                # print("TASKS\n",tasks)
+                tasks[f"map_{i}"] = select_worker()
+                print(f"worker selected:", tasks[f"map_{i}"])
+                WORKERS[tasks[f"map_{i}"]] = "INPROGRESS"
+                resp = worker(function_string, str(chunks[i]), tasks[f"map_{i}"])
                 print(resp)
+                if (resp.state == "SUCCESS"):
+                    WORKERS[tasks[f"map_{i}"]] = "COMPLETED"
+                    del tasks[f"map_{i}"]
+                else:
+                    print("reattempt")
+                    resp = worker(function_string, str(chunks[i]), tasks[f"map_{i}"]) #Reattempt work
+                    if (resp.state == "SUCCESS"):
+                        WORKERS[tasks[f"map_{i}"]] = "COMPLETED"
+                        del tasks[f"map_{i}"]
+                    # print(resp)
+                
+            #start reduce tasks
+            
             return boss_pb2.BossResponse(state="SUCCESS", locations=[])
         except Exception as e:
             print({e})

@@ -40,8 +40,13 @@ def mapper(content):
     for word in words:
         cleaned_word = word.strip(string.punctuation)
         if cleaned_word:
-            word_list.append((cleaned_word, 1))         
+            word_list.append((cleaned_word, 1))
+            # print(cleaned_word, hash(cleaned_word) % 2)         
     return (word_list)
 
-def reducer(key, value):      
-    return (str(value),1)
+def reducer(content):  
+    word_counts = Counter() 
+    for line in f:
+                word, count = line.strip().split('\t')
+                word_counts[word] += int(count)   
+    return (word_counts)

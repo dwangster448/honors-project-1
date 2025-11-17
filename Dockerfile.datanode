@@ -1,6 +1,9 @@
 FROM h1-hdfs
 # ENV HADOOP_CONF_DIR=/hadoop-3.3.6/etc/hadoop
 
+COPY mr_messages.proto /mr_messages.proto
+RUN python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. mr_messages.proto
+
 COPY worker.py /worker.py
 
 CMD export CLASSPATH=`$HADOOP_HOME/bin/hdfs classpath --glob` && \

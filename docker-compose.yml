@@ -20,10 +20,34 @@ services:
                         resources:
                                 limits:
                                         memory: 1g
-        dn:
+        dn-1:
                 image: h1-dn
+                hostname: worker-1
                 deploy:
-                        replicas: 4
+                        resources:
+                                limits:
+                                        memory: 1g
+        
+        dn-2:
+                image: h1-dn
+                hostname: worker-2
+                deploy:
+                        resources:
+                                limits:
+                                        memory: 1g
+        
+        dn-3:
+                image: h1-dn
+                hostname: worker-3
+                deploy:
+                        resources:
+                                limits:
+                                        memory: 1g
+
+        dn-4:
+                image: h1-dn
+                hostname: worker-4
+                deploy:
                         resources:
                                 limits:
                                         memory: 1g

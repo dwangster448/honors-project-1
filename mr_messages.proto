@@ -11,7 +11,7 @@ message Code {
 
 message Location {
   string state = 1;
-  repeated string locations = 2;
+  repeated int32 locations = 2;
 }
 
 

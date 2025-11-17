@@ -13,6 +13,9 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
         print(code)
         print(file)
         
+        num_reducers = 2
+        locations = []
+        
         functions = {}
         exec(code, globals(), functions) #globals() provide namespace (mapping of (ex; variable, function, class) names to objects (imports)
         mapper = functions['mapper']
@@ -25,12 +28,33 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
             #     if cleaned_word:
                     # print(cleaned_word)
                     # word_list.append((cleaned_word, 1))        
-            print(functions['mapper'](file))
+            word_list = functions['mapper'](file)
+            
+            partitions = {i: [] for i in range(num_reducers)}
+            
+            for word, count in word_list:
+                partition = hash(word) % num_reducers
+                partitions[partition].append((word, count))
+                
+            print(partitions)
+            
+            for partition_id, writable in partitions.items():
+                if not writable:
+                    continue 
+                
+                local_filename = f"/{partition_id}.txt"
+                with open(local_filename, 'a') as f:
+                    for word, count in writable:
+                        f.write(f"{word}\t{count}\n")
+                # #if a partition has values within it add it to locations such that locations = [0, 1, ...]
+                if partition_id not in locations:
+                    locations.append(int(partition_id))
+            
         except Exception as e:
             print({e})
             return mr_messages_pb2.Location(state="FAILURE", locations=[])
-        
-        return mr_messages_pb2.Location(state="SUCCESS", locations=[])
+        print("locations:\n",locations)
+        return mr_messages_pb2.Location(state="SUCCESS", locations=locations)
 
 def serve():
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))

@@ -15,5 +15,5 @@ ENV HADOOP_HOME=/hadoop-3.3.6
 # gRPC and Protobuf dependencies
 RUN pip install --break-system-packages grpcio grpcio-tools protobuf
 
-COPY mr_messages.proto /mr_messages.proto
-RUN python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. mr_messages.proto
+# COPY mr_messages.proto /mr_messages.proto
+# RUN python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. mr_messages.proto
