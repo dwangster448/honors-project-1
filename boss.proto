@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+service GenerateJob {
+  rpc BossRequest (ClientRequest) returns (BossResponse);
+}
+
+message ClientRequest {
+  string code = 1;
+  string input = 2;
+}
+
+message BossResponse {
+  string state = 1;
+  repeated string locations = 2;
+}

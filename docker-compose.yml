@@ -1,12 +1,21 @@
 name: h1
 
 services:
+        boss:
+                image: h1-boss  
+                ports: 
+                - "127.0.0.1:50052:50052"
+                deploy:
+                        resources:
+                                limits:
+                                        memory: 3g
         nn:
                 image: h1-nn
-                hostname: boss
+                hostname: nn
                 ports:
-                - "127.0.0.1:9870:9870" # WebHDFS UI and REST API
-                - "127.0.0.1:9000:9000" # HDFS RPC port for client connections
+                - "127.0.0.1:9870:9870"
+                - "127.0.0.1:9000:9000"
+                - "127.0.0.1:9864:9864"
                 deploy:
                         resources:
                                 limits:

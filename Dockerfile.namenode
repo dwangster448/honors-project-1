@@ -1,6 +1,5 @@
 FROM h1-hdfs
-ENV HADOOP_CONF_DIR=/hadoop-3.3.6/etc/hadoop
+#ENV HADOOP_CONF_DIR=/hadoop-3.3.6/etc/hadoop
 CMD export CLASSPATH=`$HADOOP_HOME/bin/hdfs classpath --glob` && \
-    hdfs namenode -format && \  
-    hdfs namenode
-#Remove line 4 if hdfs is persist
+    hdfs namenode -format &&\
+    hdfs namenode -D dfs.namenode.stale.datanode.interval=10000 -D dfs.namenode.heartbeat.recheck-interval=30000 -fs hdfs://nn:9000

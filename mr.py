@@ -1,20 +1,9 @@
-import sys
-import mr_messages_pb2
-import base64
-import tempfile
-from collections import Counter
-import string
-
-# file_path = "input.txt"
-
-# try:
-#     with open(file_path, 'r') as file:
-#         content = file.read()
-#         print(content)
-# except FileNotFoundError:
-#     print(f"Error: The file '{file_path}' was not found.")
-# except Exception as e:
-#     print(f"An error occurred: {e}")
+# import sys
+# import mr_messages_pb2
+# import base64
+# import tempfile
+# from collections import Counter
+# import string
 
 # formatted_words = []
 
@@ -45,7 +34,6 @@ import string
 # emit_word_counts = list(word_counts)
 # print(emit_word_counts)
 
-
 def mapper(content):
     word_list = []
     words = content.lower().split()
@@ -54,3 +42,6 @@ def mapper(content):
         if cleaned_word:
             word_list.append((cleaned_word, 1))         
     return (word_list)
+
+def reducer(key, value):      
+    return (str(value),1)

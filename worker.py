@@ -17,6 +17,14 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
         exec(code, globals(), functions) #globals() provide namespace (mapping of (ex; variable, function, class) names to objects (imports)
         mapper = functions['mapper']
         try:
+            # word_counts = []
+            # words = file.lower().split()
+            # print(len(words))
+            # for index, word in enumurate(words):
+            #     cleaned_word = word.strip(string.punctuation)
+            #     if cleaned_word:
+                    # print(cleaned_word)
+                    # word_list.append((cleaned_word, 1))        
             print(functions['mapper'](file))
         except Exception as e:
             print({e})
