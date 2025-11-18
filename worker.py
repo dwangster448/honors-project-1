@@ -43,9 +43,9 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
                     continue 
                 
                 local_filename = f"/{partition_id}.txt"
-                with open(local_filename, 'a') as f:
-                    for word, count in writable:
-                        f.write(f"{word}\t{count}\n")
+                # with open(local_filename, 'a') as f: ####
+                #     for word, count in writable: ####
+                #         f.write(f"{word}\t{count}\n") ####
                 # #if a partition has values within it add it to locations such that locations = [0, 1, ...]
                 if partition_id not in locations:
                     locations.append(int(partition_id))
@@ -55,7 +55,22 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
             return mr_messages_pb2.Location(state="FAILURE", locations=[])
         print("locations:\n",locations)
         return mr_messages_pb2.Location(state="SUCCESS", locations=locations)
-
+    def GenerateReduce(self, request, context):
+        code = request.code
+        nodes = request.nodes
+        partition_id = request.partition
+        
+        print("RECEIVED")
+        print(code)
+        print(nodes)
+        print(partition_id)
+        
+        functions = {}
+        exec(code, globals(), functions) #globals() provide namespace (mapping of (ex; variable, function, class) names to objects (imports)
+        reducer = functions['reducer']
+        
+        return mr_messages_pb2.Location(state="SUCCESS", locations=[])
+        
 def serve():
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
     mr_messages_pb2_grpc.add_GenerateWorkServicer_to_server(GenerateWorkServicer(), server)

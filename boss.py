@@ -10,17 +10,52 @@ import string
 import os
 import ast
 import io
+import threading
 
 import pyarrow as pa
 import pyarrow.fs as fs
-hdfs = pa.fs.HadoopFileSystem("nn", 9000)
+# hdfs = pa.fs.HadoopFileSystem("nn", 9000)
 
 # from hdfs import InsecureClient
 
 # client = InsecureClient('http://nn:9000')
 
 STATE = {"IDLE","INPROGRESS","COMPLETED"}
-WORKERS = {"worker-1":"IDLE","worker-2":"IDLE","worker-3":"IDLE","worker-4":"IDLE"}
+
+class WorkerManager:
+    def __init__(self):
+        self.workers = {"worker-1": "IDLE", "worker-2": "IDLE", 
+                       "worker-3": "IDLE", "worker-4": "IDLE"}
+        self.lock = threading.Lock()
+        self.worker_channels = {}  
+    
+    def select_worker(self) -> str:
+        with self.lock:
+            for worker, state in self.workers.items():
+                if state == "IDLE" or state == "COMPLETED":
+                    self.workers[worker] = "INPROGRESS"
+                    return worker
+            return None
+    
+    def release_worker(self, worker: str):
+        with self.lock:
+            if worker in self.workers:
+                self.workers[worker] = "IDLE"
+    
+    def mark_worker_completed(self, worker: str):
+        with self.lock:
+            if worker in self.workers:
+                self.workers[worker] = "COMPLETED"
+    
+    def get_channel(self, worker: str):
+        if worker not in self.worker_channels:
+            # In production, use the actual worker address
+            # channel = grpc.insecure_channel(f"{worker}:50051")
+            channel = grpc.insecure_channel("localhost:50051")
+            self.worker_channels[worker] = channel
+        return self.worker_channels[worker]
+
+worker_manager = WorkerManager()
 
 code = """
 def mapper(content):
@@ -49,14 +84,36 @@ def parse_mr(function_name: str, code: str):
     print("mapper", source_segment)
     return source_segment
 
-def worker(code: str, content: str, worker: str):    
-    channel = grpc.insecure_channel(f"{worker}:50051")
-    # channel = grpc.insecure_channel("localhost:50051")
-    stub = mr_messages_pb2_grpc.GenerateWorkStub(channel)
-    print("sending request")
-    request = mr_messages_pb2.Code(code=code, file=content)
-    resp = stub.GenerateMap(request) 
-    return (resp)
+def worker(task: str, code: str, content, worker: str):   
+    try: 
+        # channel = grpc.insecure_channel(f"{worker}:50051") ###
+        channel = grpc.insecure_channel("localhost:50051") 
+        stub = mr_messages_pb2_grpc.GenerateWorkStub(channel)
+        if "map" in task:
+            print("sending request")
+            request = mr_messages_pb2.Code(code=code, file=content)
+            resp = stub.GenerateMap(request) 
+            worker_manager.mark_worker_completed(worker)
+            return (task, worker, resp)
+        else:
+            print(type(content),content)
+            partition_id, nodes = content.popitem() 
+            print(type(nodes))
+            print(partition_id, nodes)
+            request = mr_messages_pb2.ReduceRequest(code=code, nodes=nodes, partition = partition_id)
+            resp = stub.GenerateReduce(request)
+            print(resp)
+            worker_manager.mark_worker_completed(worker)
+            return resp
+    
+    except grpc.RpcError as e:
+        print(f"gRPC error for task {task} on worker {worker}: {e}")
+        worker_manager.release_worker(worker)
+        return task, worker, None
+    except Exception as e:
+        print(f"Unexpected error for task {task}: {e}")
+        worker_manager.release_worker(worker)
+        return task, worker, None
     
 def split_file(file_path: str, num_chunks: int):
     try:
@@ -112,11 +169,15 @@ def assign(task: str, content: str):
         
     return (results)
 
-def select_worker(): #TODO lock atomicity when assigning worker to task
-    for worker, state in WORKERS.items():
-        if state == "IDLE" or state == "COMPLETED":
-            return worker
-    return None
+select_lock = threading.Lock()
+
+def select_worker(): 
+    with select_lock():
+        for worker, state in WORKERS.items():
+            if state == "IDLE" or state == "COMPLETED":
+                WORKERS[worker] = "INPROGRESS"
+                return worker
+        return "None"
         
 class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
     def BossRequest(self, request, context):
@@ -126,36 +187,65 @@ class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
         mappers, num_chunks = 4, 4
         chunk_size=4096
         content = "hello world there how are you"
-        # chunks = [['hello', 'world'], ['world', 'is'], ['beautiful', 'hello'], ['again']]
-                
-        tasks = {}
+        chunks = [['hello', 'world'], ['world', 'is'], ['beautiful', 'hello'], ['again']]
+
+        
         try:
+            threads = []
+            partitions = {}
+            tasks = {}
             #Start map tasks
-            chunks = split_file(file_path, num_chunks)
+            # chunks = split_file(file_path, num_chunks) ###
             # print(chunks)
             function_string = parse_mr("mapper", client_code)
             # print("function_string",type(function_string))
+            successful_tasks = []
+            failed_tasks = []
             
-            for i in range(mappers):
-                print(i)
-                # print("TASKS\n",tasks)
-                tasks[f"map_{i}"] = select_worker()
-                print(f"worker selected:", tasks[f"map_{i}"])
-                WORKERS[tasks[f"map_{i}"]] = "INPROGRESS"
-                resp = worker(function_string, str(chunks[i]), tasks[f"map_{i}"])
-                print(resp)
-                if (resp.state == "SUCCESS"):
-                    WORKERS[tasks[f"map_{i}"]] = "COMPLETED"
-                    del tasks[f"map_{i}"]
-                else:
-                    print("reattempt")
-                    resp = worker(function_string, str(chunks[i]), tasks[f"map_{i}"]) #Reattempt work
-                    if (resp.state == "SUCCESS"):
-                        WORKERS[tasks[f"map_{i}"]] = "COMPLETED"
-                        del tasks[f"map_{i}"]
-                    # print(resp)
+            with futures.ThreadPoolExecutor(max_workers=4) as executor:
+                future_to_task = {}
                 
+                for i in range(mappers):
+                    print(i)
+                    worker_id = worker_manager.select_worker()
+                    if not worker_id:
+                        print(f"No available workers for task map_{i}")
+                        failed_tasks.append(f"map_{i}")
+                        continue
+                    task_id = f"map_{i}"
+                    tasks[f"map_{i}"] = worker_id
+                    print(f"worker selected:", worker_id)
+                    
+                    # resp = worker(function_string, str(chunks[i]), tasks[f"map_{i}"])
+                    future = executor.submit(worker, task_id, function_string, str(chunks[i]), worker_id)
+                    future_to_task[future] = task_id
+                        
+                for future in futures.as_completed(future_to_task):
+                    try:
+                        task_id, worker_id, result = future.result()
+                        if result and result.state == "SUCCESS":
+                            successful_tasks.append((task_id))
+                            for partition_id in getattr(result, 'locations', []):
+                                if partition_id not in partitions:
+                                    partitions[partition_id] = [worker_id]
+                                elif worker_id not in partitions[partition_id]:
+                                    partitions[partition_id].append(str(worker_id))
+                        else:
+                            failed_tasks.append((task_id))
+                    
+                    except Exception as e:
+                        print(f"Error processing task result: {e}")
+                        failed_tasks.append(future_to_task[future])
+                    
+            print("success:",successful_tasks)
+            print("failures:",failed_tasks)
+                
+            print(partitions[0])
             #start reduce tasks
+            function_string = parse_mr("reducer", client_code)
+            task_id = f"reduce_1"
+            print('calling reducer_1')
+            resp = worker(task_id, function_string, {0:partitions[0]}, worker_manager.select_worker)
             
             return boss_pb2.BossResponse(state="SUCCESS", locations=[])
         except Exception as e:
