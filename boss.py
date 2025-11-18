@@ -14,11 +14,8 @@ import threading
 
 import pyarrow as pa
 import pyarrow.fs as fs
-# hdfs = pa.fs.HadoopFileSystem("nn", 9000)
 
-# from hdfs import InsecureClient
-
-# client = InsecureClient('http://nn:9000')
+hdfs = pa.fs.HadoopFileSystem("nn", 9000)
 
 STATE = {"IDLE","INPROGRESS","COMPLETED"}
 
@@ -86,8 +83,8 @@ def parse_mr(function_name: str, code: str):
 
 def worker(task: str, code: str, content, worker: str):   
     try: 
-        # channel = grpc.insecure_channel(f"{worker}:50051") ###
-        channel = grpc.insecure_channel("localhost:50051") 
+        channel = grpc.insecure_channel(f"{worker}:50051") ###
+        # channel = grpc.insecure_channel("localhost:50051") 
         stub = mr_messages_pb2_grpc.GenerateWorkStub(channel)
         if "map" in task:
             print("sending request")
@@ -96,15 +93,13 @@ def worker(task: str, code: str, content, worker: str):
             worker_manager.mark_worker_completed(worker)
             return (task, worker, resp)
         else:
-            print(type(content),content)
             partition_id, nodes = content.popitem() 
-            print(type(nodes))
             print(partition_id, nodes)
-            request = mr_messages_pb2.ReduceRequest(code=code, nodes=nodes, partition = partition_id)
+            request = mr_messages_pb2.ReduceRequest(code=code, nodes=nodes, partition=partition_id)
             resp = stub.GenerateReduce(request)
-            print(resp)
+            print(f"resp from {task}:", resp)
             worker_manager.mark_worker_completed(worker)
-            return resp
+            return (task, worker, resp)
     
     except grpc.RpcError as e:
         print(f"gRPC error for task {task} on worker {worker}: {e}")
@@ -184,7 +179,7 @@ class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
         client_code = request.code
         # print(client_code)
         file_path = "/input.txt"
-        mappers, num_chunks = 4, 4
+        mappers, num_chunks, reducers = 4, 4, 2
         chunk_size=4096
         content = "hello world there how are you"
         chunks = [['hello', 'world'], ['world', 'is'], ['beautiful', 'hello'], ['again']]
@@ -237,17 +232,59 @@ class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
                         print(f"Error processing task result: {e}")
                         failed_tasks.append(future_to_task[future])
                     
-            print("success:",successful_tasks)
-            print("failures:",failed_tasks)
+            print("success:",len(successful_tasks))
+            print("failures:",len(failed_tasks))
                 
-            print(partitions[0])
+            print(partitions)
             #start reduce tasks
-            function_string = parse_mr("reducer", client_code)
+            reduce_string = parse_mr("reducer", client_code)
             task_id = f"reduce_1"
             print('calling reducer_1')
-            resp = worker(task_id, function_string, {0:partitions[0]}, worker_manager.select_worker)
             
-            return boss_pb2.BossResponse(state="SUCCESS", locations=[])
+            reduce_successful_tasks = []
+            reduce_failed_tasks = []
+            output_path = []
+            
+            with futures.ThreadPoolExecutor(max_workers=4) as executor:
+                future_to_task = {}
+                
+                for i in range(reducers):
+                    print(i)
+                    worker_id = worker_manager.select_worker()
+                    if not worker_id:
+                        print(f"No available workers for task reduce_{i}")
+                        reduce_failed_tasks.append(f"reduce_{i}")
+                        continue
+                    task_id = f"reduce_{i}"
+                    tasks[f"reduce_{i}"] = worker_id
+                    print(f"worker selected:", worker_id)
+                    
+                    future = executor.submit(worker, task_id, reduce_string, {i:partitions[i]}, worker_id)
+                    future_to_task[future] = task_id
+                    
+                    for future in futures.as_completed(future_to_task):
+                        try:
+                            task_id, worker_id, result = future.result()
+                            if result and result.state == "SUCCESS":
+                                reduce_successful_tasks.append((task_id))
+                                location = getattr(result, 'location', [])
+                                if location not in output_path:
+                                    output_path.append(location)
+                            else:
+                                reduce_failed_tasks.append((task_id))
+                        
+                        except Exception as e:
+                            print(f"Error processing task result: {e}")
+                            reduce_failed_tasks.append(future_to_task[future])
+                            
+            print("reduce success:",len(reduce_successful_tasks))
+            print("reduce failures:",len(reduce_failed_tasks))
+            print("final_paths:\n",output_path)
+            
+            return boss_pb2.BossResponse(state="SUCCESS", locations=output_path)
+        except grpc.RpcError as e:
+            print(f"gRPC error for task: {e}")
+            return boss_pb2.BossResponse(state="FAILURE", locations=[])
         except Exception as e:
             print({e})
             return boss_pb2.BossResponse(state="FAILURE", locations=[])

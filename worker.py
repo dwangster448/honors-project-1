@@ -3,6 +3,32 @@ from concurrent import futures
 import mr_messages_pb2
 import mr_messages_pb2_grpc
 import string
+import socket
+from collections import Counter
+
+import pyarrow as pa
+import pyarrow.fs as fs
+
+hdfs = pa.fs.HadoopFileSystem("nn", 9000)
+
+hostname = socket.gethostname()
+print("Container Hostname:", hostname)  
+
+def retrieve(worker: str, file_location: str):   
+    try: 
+        channel = grpc.insecure_channel(f"{worker}:50051") ###
+        stub = mr_messages_pb2_grpc.GenerateWorkStub(channel)
+        print("sending request")
+        request = mr_messages_pb2.ShuffleRequest(worker=worker, filename=file_location)
+        resp = stub.Shuffle(request) 
+        return resp
+    
+    except grpc.RpcError as e:
+        print(f"gRPC error for task: {e}")
+        return None
+    except Exception as e:
+        print(f"Unexpected error for task: {e}")
+        return None
 
 class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
     def GenerateMap(self, request, context):
@@ -19,15 +45,7 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
         functions = {}
         exec(code, globals(), functions) #globals() provide namespace (mapping of (ex; variable, function, class) names to objects (imports)
         mapper = functions['mapper']
-        try:
-            # word_counts = []
-            # words = file.lower().split()
-            # print(len(words))
-            # for index, word in enumurate(words):
-            #     cleaned_word = word.strip(string.punctuation)
-            #     if cleaned_word:
-                    # print(cleaned_word)
-                    # word_list.append((cleaned_word, 1))        
+        try:     
             word_list = functions['mapper'](file)
             
             partitions = {i: [] for i in range(num_reducers)}
@@ -43,18 +61,22 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
                     continue 
                 
                 local_filename = f"/{partition_id}.txt"
-                # with open(local_filename, 'a') as f: ####
-                #     for word, count in writable: ####
-                #         f.write(f"{word}\t{count}\n") ####
-                # #if a partition has values within it add it to locations such that locations = [0, 1, ...]
+                with open(local_filename, 'w') as f: #### TODO set to 'a' once reduce works
+                    for word, count in writable: ####
+                        f.write(f"{word}\t{count}\n") ####
+
                 if partition_id not in locations:
                     locations.append(int(partition_id))
-            
+                    
+        except grpc.RpcError as e:
+            print(f"gRPC error for task: {e}")
+            return mr_messages_pb2.Location(state="FAILURE", locations=[])    
         except Exception as e:
             print({e})
             return mr_messages_pb2.Location(state="FAILURE", locations=[])
         print("locations:\n",locations)
         return mr_messages_pb2.Location(state="SUCCESS", locations=locations)
+    
     def GenerateReduce(self, request, context):
         code = request.code
         nodes = request.nodes
@@ -64,12 +86,74 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
         print(code)
         print(nodes)
         print(partition_id)
+        user_defined_output = "/output"
         
         functions = {}
         exec(code, globals(), functions) #globals() provide namespace (mapping of (ex; variable, function, class) names to objects (imports)
         reducer = functions['reducer']
+        try:
+            content = []
+            for node in nodes:
+                if node == hostname:
+                    print(f"Retrieving /{partition_id}.txt on {node} locally")
+                    location = f"/{partition_id}.txt"
+                    with open(location, 'r') as f:
+                        file_content = f.read().strip()
+                        if file_content:
+                            lines = file_content.split('\n')
+                            content.extend(lines)
+                else:
+                    print(f"Retrieving /{partition_id}.txt on {node} via rpc")
+                    location = f"/{partition_id}.txt"
+                    resp = retrieve(node, location)
+                    if resp.state == "SUCCESS":
+                        lines = resp.content.strip().split('\n')
+                        content.extend(lines)
+                    
+            print("content:\n", content)
+            
+            word_count = functions['reducer'](content)
+            print("word_count:\n", word_count)
+            
+            try:
+                hdfs.create_dir("/output")
+            except Exception as e:
+                # Directory might already exist, which is fine
+                print(f"Note: {e}")
+                
+            hdfs_output_path = f"{user_defined_output}/{partition_id}"
+            output_content = ""
+            for word, count in word_count.items():
+                output_content += f"{word}\t{count}\n"
+                
+            with hdfs.open_output_stream(hdfs_output_path) as f:
+                f.write(output_content.encode('utf-8'))
+            
+            print("Returning:", hdfs_output_path)
+            return mr_messages_pb2.ReduceLocation(state="SUCCESS", location=hdfs_output_path)
+        except grpc.RpcError as e:
+            print(f"gRPC error for task: {e}")
+            return mr_messages_pb2.ReduceLocation(state="FAILURE", location="")
+        except Exception as e:
+            print({e})
+            return mr_messages_pb2.ReduceLocation(state="FAILURE", location="")
         
-        return mr_messages_pb2.Location(state="SUCCESS", locations=[])
+    def Shuffle(self, request, context):
+        file = request.filename
+        print(f"Retrieving data from {file}")
+        try:
+            with open(file, 'r') as f:
+                content = f.read()
+                print(content)
+            return mr_messages_pb2.Data(state="SUCCESS", content=content)
+        except grpc.RpcError as e:
+            print(f"gRPC error for task: {e}")
+            return mr_messages_pb2.Data(state="FAILURE", content="")
+        except Exception as e:
+            print({e})
+            return mr_messages_pb2.Location(state="FAILURE", content="")
+        
+        
         
 def serve():
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))

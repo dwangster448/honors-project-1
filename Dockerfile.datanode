@@ -1,12 +1,20 @@
 FROM h1-hdfs
 # ENV HADOOP_CONF_DIR=/hadoop-3.3.6/etc/hadoop
 
+RUN apt-get update && apt-get install -y wget python3 python3-pip curl
+
+COPY requirements.txt /requirements.txt
+RUN pip3 install -r /requirements.txt --break-system-packages
+
 COPY mr_messages.proto /mr_messages.proto
 RUN python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. mr_messages.proto
 
 COPY worker.py /worker.py
 
-CMD export CLASSPATH=`$HADOOP_HOME/bin/hdfs classpath --glob` && \
-    hdfs datanode -D dfs.datanode.data.dir=/var/datanode -fs hdfs://nn:9000 & \
-    python3 -u /worker.py > logs.txt
+# CMD export CLASSPATH=`$HADOOP_HOME/bin/hdfs classpath --glob` && \
+#     hdfs datanode -D dfs.datanode.data.dir=/var/datanode -fs hdfs://nn:9000 & \
+#     python3 -u /worker.py > logs.txt
 
+COPY start-container.sh /start-container.sh
+RUN chmod +x /start-container.sh
+CMD ./start-container.sh

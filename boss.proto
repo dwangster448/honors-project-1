@@ -11,5 +11,5 @@ message ClientRequest {
 
 message BossResponse {
   string state = 1;
-  repeated int32 locations = 2;
+  repeated string locations = 2;
 }

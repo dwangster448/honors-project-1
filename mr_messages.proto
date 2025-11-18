@@ -2,8 +2,8 @@ syntax = "proto3";
 
 service GenerateWork {
   rpc GenerateMap (Code) returns (Location);
-  rpc Shuffle (ShuffleLocation) returns (Data);
-  rpc GenerateReduce (ReduceRequest) returns (Location);
+  rpc GenerateReduce (ReduceRequest) returns (ReduceLocation);
+  rpc Shuffle (ShuffleRequest) returns (Data);
 }
 
 message Code {
@@ -16,13 +16,14 @@ message Location {
   repeated int32 locations = 2;
 }
 
-message ShuffleLocation {
-  string worker_id = 1;
+message ShuffleRequest {
+  string worker = 1;
   int32 partition_id = 2;
+  string filename = 3;
 }
 
 message Data {
-  string status = 1;
+  string state = 1;
   string content = 2;
 }
 
@@ -30,6 +31,11 @@ message ReduceRequest {
   string code = 1; 
   repeated string nodes = 2;
   int32 partition = 3;
+}
+
+message ReduceLocation {
+  string state = 1;
+  string location = 2;
 }
 
 

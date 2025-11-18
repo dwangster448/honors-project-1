@@ -45,8 +45,12 @@ def mapper(content):
     return (word_list)
 
 def reducer(content):  
-    word_counts = Counter() 
-    for line in f:
-                word, count = line.strip().split('\t')
-                word_counts[word] += int(count)   
-    return (word_counts)
+    word_counts = {}
+    lines = content
+        
+    for line in lines:
+        if line.strip(): 
+            word, count = line.strip().split('\t')
+            word_counts[word] = word_counts.get(word, 0) + int(count)
+            
+    return word_counts

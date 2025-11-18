@@ -1,7 +1,6 @@
 FROM ubuntu:24.04
 RUN apt-get update; apt-get install -y wget curl openjdk-11-jdk python3-pip iproute2 nano
 
-# HDFS
 RUN wget https://dlcdn.apache.org/hadoop/common/hadoop-3.3.6/hadoop-3.3.6.tar.gz; tar -xf hadoop-3.3.6.tar.gz; rm hadoop-3.3.6.tar.gz
 
 ENV JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
@@ -11,9 +10,3 @@ ENV HADOOP_HOME=/hadoop-3.3.6
 
 # Copy Hadoop configurations
 #COPY hadoop/etc/hadoop /hadoop-3.3.6/etc/hadoop
-
-# gRPC and Protobuf dependencies
-RUN pip install --break-system-packages grpcio grpcio-tools protobuf
-
-# COPY mr_messages.proto /mr_messages.proto
-# RUN python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. mr_messages.proto
