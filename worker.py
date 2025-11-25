@@ -22,7 +22,7 @@ def retrieve(worker: str, file_location: str):
         stub = mr_messages_pb2_grpc.GenerateWorkStub(channel)
         print("sending request")
         request = mr_messages_pb2.ShuffleRequest(worker=worker, filename=file_location)
-        resp = stub.Shuffle(request) 
+        resp = stub.Shuffle(request, timeout=5) 
         return resp
     
     except grpc.RpcError as e:

@@ -8,6 +8,8 @@ message ClientRequest {
   string code = 1;
   string input = 2;
   string output = 3;
+  int32 map = 4;
+  int32 reduce = 5;
 }
 
 message BossResponse {

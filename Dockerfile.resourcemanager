@@ -1,4 +1,0 @@
-FROM h1-hdfs
-ENV HADOOP_CONF_DIR=/hadoop-3.3.6/etc/hadoop
-CMD export CLASSPATH=`$HADOOP_HOME/bin/hdfs classpath --glob` && \
-    yarn resourcemanager
