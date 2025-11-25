@@ -9,6 +9,8 @@ from collections import Counter
 import pyarrow as pa
 import pyarrow.fs as fs
 
+import os
+
 hdfs = pa.fs.HadoopFileSystem("nn", 9000)
 
 hostname = socket.gethostname()
@@ -81,6 +83,7 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
         code = request.code
         nodes = request.nodes
         partition_id = request.partition
+        output_path = request.output
         
         print("RECEIVED")
         print(code)
@@ -102,6 +105,9 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
                         if file_content:
                             lines = file_content.split('\n')
                             content.extend(lines)
+
+                        os.remove(location)
+                        print(f"Deleted local file: {location}")
                 else:
                     print(f"Retrieving /{partition_id}.txt on {node} via rpc")
                     location = f"/{partition_id}.txt"
@@ -116,12 +122,12 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
             print("word_count:\n", word_count)
             
             try:
-                hdfs.create_dir("/output")
+                hdfs.create_dir(output_path)
             except Exception as e:
                 # Directory might already exist, which is fine
                 print(f"Note: {e}")
                 
-            hdfs_output_path = f"{user_defined_output}/{partition_id}"
+            hdfs_output_path = f"{output_path}/{partition_id}"
             output_content = ""
             for word, count in word_count.items():
                 output_content += f"{word}\t{count}\n"
@@ -145,6 +151,10 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
             with open(file, 'r') as f:
                 content = f.read()
                 print(content)
+                
+                os.remove(file)
+                print(f"Deleted file: {file}")
+                
             return mr_messages_pb2.Data(state="SUCCESS", content=content)
         except grpc.RpcError as e:
             print(f"gRPC error for task: {e}")
@@ -156,7 +166,7 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
         
         
 def serve():
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
     mr_messages_pb2_grpc.add_GenerateWorkServicer_to_server(GenerateWorkServicer(), server)
     server.add_insecure_port("[::]:50051")
     server.start()

@@ -14,8 +14,6 @@ services:
                 hostname: nn
                 ports:
                 - "127.0.0.1:9870:9870"
-                - "127.0.0.1:9000:9000"
-                - "127.0.0.1:9864:9864"
                 deploy:
                         resources:
                                 limits:

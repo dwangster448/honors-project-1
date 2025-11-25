@@ -81,21 +81,23 @@ def parse_mr(function_name: str, code: str):
     print("mapper", source_segment)
     return source_segment
 
-def worker(task: str, code: str, content, worker: str):   
+def worker(task: str, code: str, content, worker: str, output_path=None):   
     try: 
-        channel = grpc.insecure_channel(f"{worker}:50051") ###
-        # channel = grpc.insecure_channel("localhost:50051") 
+        channel = grpc.insecure_channel(f"{worker}:50051")
         stub = mr_messages_pb2_grpc.GenerateWorkStub(channel)
         if "map" in task:
+            print("task:", task, "content:", content, "worker:", worker)
             print("sending request")
             request = mr_messages_pb2.Code(code=code, file=content)
             resp = stub.GenerateMap(request) 
             worker_manager.mark_worker_completed(worker)
             return (task, worker, resp)
         else:
+            print(f"start work on {task}")
             partition_id, nodes = content.popitem() 
             print(partition_id, nodes)
-            request = mr_messages_pb2.ReduceRequest(code=code, nodes=nodes, partition=partition_id)
+            print("output_path:", output_path, type(output_path))
+            request = mr_messages_pb2.ReduceRequest(code=code, nodes=nodes, partition=partition_id, output=output_path)
             resp = stub.GenerateReduce(request)
             print(f"resp from {task}:", resp)
             worker_manager.mark_worker_completed(worker)
@@ -177,29 +179,22 @@ def select_worker():
 class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
     def BossRequest(self, request, context):
         client_code = request.code
-        # print(client_code)
-        file_path = "/input.txt"
+        file_path = request.input
+        output_directory_path = request.output
         mappers, num_chunks, reducers = 4, 4, 2
-        chunk_size=4096
-        content = "hello world there how are you"
-        chunks = [['hello', 'world'], ['world', 'is'], ['beautiful', 'hello'], ['again']]
-
         
         try:
             threads = []
             partitions = {}
             tasks = {}
-            #Start map tasks
-            # chunks = split_file(file_path, num_chunks) ###
-            # print(chunks)
+            
+            chunks = split_file(file_path, num_chunks)
             function_string = parse_mr("mapper", client_code)
-            # print("function_string",type(function_string))
             successful_tasks = []
             failed_tasks = []
             
-            with futures.ThreadPoolExecutor(max_workers=4) as executor:
-                future_to_task = {}
-                
+            future_to_task = {}
+            with futures.ThreadPoolExecutor(max_workers=mappers) as executor:
                 for i in range(mappers):
                     print(i)
                     worker_id = worker_manager.select_worker()
@@ -211,30 +206,32 @@ class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
                     tasks[f"map_{i}"] = worker_id
                     print(f"worker selected:", worker_id)
                     
-                    # resp = worker(function_string, str(chunks[i]), tasks[f"map_{i}"])
                     future = executor.submit(worker, task_id, function_string, str(chunks[i]), worker_id)
-                    future_to_task[future] = task_id
-                        
+                    future_to_task[future] = (task_id, worker_id)
+            
+            with futures.ThreadPoolExecutor(max_workers=4) as result_executor:
                 for future in futures.as_completed(future_to_task):
                     try:
                         task_id, worker_id, result = future.result()
                         if result and result.state == "SUCCESS":
-                            successful_tasks.append((task_id))
+                            successful_tasks.append(task_id)
                             for partition_id in getattr(result, 'locations', []):
                                 if partition_id not in partitions:
                                     partitions[partition_id] = [worker_id]
                                 elif worker_id not in partitions[partition_id]:
                                     partitions[partition_id].append(str(worker_id))
                         else:
-                            failed_tasks.append((task_id))
-                    
+                            failed_tasks.append(task_id)
+                            worker_manager.release_worker(worker_id)  # Release on failure
+                        
                     except Exception as e:
                         print(f"Error processing task result: {e}")
-                        failed_tasks.append(future_to_task[future])
-                    
-            print("success:",len(successful_tasks))
-            print("failures:",len(failed_tasks))
-                
+                        task_id, worker_id = future_to_task[future]
+                        failed_tasks.append(task_id)
+                        worker_manager.release_worker(worker_id)
+            
+            print("success:", len(successful_tasks))
+            print("failures:", len(failed_tasks))
             print(partitions)
             #start reduce tasks
             reduce_string = parse_mr("reducer", client_code)
@@ -248,34 +245,36 @@ class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
             with futures.ThreadPoolExecutor(max_workers=4) as executor:
                 future_to_task = {}
                 
-                for i in range(reducers):
-                    print(i)
+                for i, partition_key in enumerate(partitions.keys()):
+                    print(f"Processing partition {partition_key}")
                     worker_id = worker_manager.select_worker()
                     if not worker_id:
                         print(f"No available workers for task reduce_{i}")
                         reduce_failed_tasks.append(f"reduce_{i}")
                         continue
+                    
                     task_id = f"reduce_{i}"
                     tasks[f"reduce_{i}"] = worker_id
                     print(f"worker selected:", worker_id)
+                    print("output_directory_path:", output_directory_path)
                     
-                    future = executor.submit(worker, task_id, reduce_string, {i:partitions[i]}, worker_id)
+                    future = executor.submit(worker, task_id, reduce_string, {partition_key: partitions[partition_key]}, worker_id, output_directory_path)
                     future_to_task[future] = task_id
+                
+                for future in futures.as_completed(future_to_task):
+                    try:
+                        task_id, worker_id, result = future.result()
+                        if result and result.state == "SUCCESS":
+                            reduce_successful_tasks.append((task_id))
+                            location = getattr(result, 'location', [])
+                            if location not in output_path:
+                                output_path.append(location)
+                        else:
+                            reduce_failed_tasks.append((task_id))
                     
-                    for future in futures.as_completed(future_to_task):
-                        try:
-                            task_id, worker_id, result = future.result()
-                            if result and result.state == "SUCCESS":
-                                reduce_successful_tasks.append((task_id))
-                                location = getattr(result, 'location', [])
-                                if location not in output_path:
-                                    output_path.append(location)
-                            else:
-                                reduce_failed_tasks.append((task_id))
-                        
-                        except Exception as e:
-                            print(f"Error processing task result: {e}")
-                            reduce_failed_tasks.append(future_to_task[future])
+                    except Exception as e:
+                        print(f"Error processing task result: {e}")
+                        reduce_failed_tasks.append(future_to_task[future])
                             
             print("reduce success:",len(reduce_successful_tasks))
             print("reduce failures:",len(reduce_failed_tasks))

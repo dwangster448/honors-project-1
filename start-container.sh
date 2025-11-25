@@ -18,7 +18,7 @@ echo "Starting datanode..."
 hdfs datanode -D dfs.datanode.data.dir=/var/datanode -fs hdfs://nn:9000 &
 
 # Wait a bit for datanode to initialize
-sleep 5
+# sleep 5
 
 # Start the worker
 echo "Starting worker..."

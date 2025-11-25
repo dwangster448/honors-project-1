@@ -60,10 +60,15 @@ def parse_mr(filename: str):
     except Exception as e:
         print(f"An error occurred: {e}")
 
-def submit_job(code: str):
+def submit_job(mr_location: str, input_location: str, output_location: str):
+    code = parse_mr(mr_location)
+    
     channel = grpc.insecure_channel("localhost:50052")
     stub = boss_pb2_grpc.GenerateJobStub(channel)
-    request = boss_pb2.ClientRequest(code=code, input="some random content")
+    print("mr program:", mr_location)
+    print("input:", input_location)
+    print("output:", output_location)
+    request = boss_pb2.ClientRequest(code=code, input=input_location, output=output_location)
     resp = stub.BossRequest(request)
     print("client response", resp) 
      
@@ -72,16 +77,16 @@ def main():
     subparsers = parser.add_subparsers(dest='command', help='Available commands')
 
     # Upload command TODO needed to upload file to HDFS
-    upload_parser = subparsers.add_parser('upload', help='Upload a file to HDFS')
-    upload_parser.add_argument('--source', required=True, help='Source path on local filesystem')
-    upload_parser.add_argument('--dest', required=True, help='Destination path on HDFS (e.g., /data.txt)')
-    upload_parser.add_argument('--repl_factor', type=int, default=1, help='HDFS replication factor for the uploaded file (e.g., 1, 2, or 3)')
+    # upload_parser = subparsers.add_parser('upload', help='Upload a file to HDFS')
+    # upload_parser.add_argument('--source', required=True, help='Source path on local filesystem')
+    # upload_parser.add_argument('--dest', required=True, help='Destination path on HDFS (e.g., /data.txt)')
+    # upload_parser.add_argument('--repl_factor', type=int, default=1, help='HDFS replication factor for the uploaded file (e.g., 1, 2, or 3)')
 
     # Submit command
     submit_parser = subparsers.add_parser('submit', help='Submit a MapReduce job')
-    submit_parser.add_argument('--map_script', required=True, help='Path to the mapper script (e.g., ./mapper.py)')
-    submit_parser.add_argument('--code', required=True, help='name of mapreduce program')
-    submit_parser.add_argument('--output_path', required=True, help='HDFS output path for the job (e.g., /user/output/results)')
+    submit_parser.add_argument('--mr_location', required=True, help='mapreduce filepath')
+    submit_parser.add_argument('--source', required=True, help='path of file in HDFS')
+    submit_parser.add_argument('--output', required=True, help='HDFS directory output path for the job (e.g., /user/output/)')
     submit_parser.add_argument('--map_tasks', type=int, default=1, help='Number of map tasks')
     submit_parser.add_argument('--reduce_tasks', type=int, default=1, help='Number of reduce tasks')
 
@@ -95,8 +100,7 @@ def main():
     #     parser.print_help()
     #     sys.exit(1)
     
-    program_string = parse_mr("mr.py")
-    submit_job(program_string) 
-
+    submit_job(args.mr_location, args.source, args.output)
+    # submit_job(args.mr_location, args.source, args.output, args.map_tasks, args.reduce_tasks)
 if __name__ == '__main__':
     main()

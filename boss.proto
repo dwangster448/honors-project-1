@@ -7,6 +7,7 @@ service GenerateJob {
 message ClientRequest {
   string code = 1;
   string input = 2;
+  string output = 3;
 }
 
 message BossResponse {
