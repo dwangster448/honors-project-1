@@ -9,6 +9,7 @@ service GenerateWork {
 message Code {
   string code = 1;
   string file = 2;
+  int32 reduce = 3;
 }
 
 message Location {

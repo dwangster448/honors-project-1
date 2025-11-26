@@ -41,7 +41,7 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
         print(code)
         print(file)
         
-        num_reducers = 2
+        num_reducers = request.reduce
         locations = []
         
         functions = {}

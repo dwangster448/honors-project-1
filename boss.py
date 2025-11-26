@@ -81,14 +81,14 @@ def parse_mr(function_name: str, code: str):
     print("mapper", source_segment)
     return source_segment
 
-def worker(task: str, code: str, content, worker: str, output_path=None):   
+def worker(task: str, code: str, content, worker: str, reducers=None, output_path=None):   
     try: 
         channel = grpc.insecure_channel(f"{worker}:50051")
         stub = mr_messages_pb2_grpc.GenerateWorkStub(channel)
         if "map" in task:
-            print("task:", task, "content:", content, "worker:", worker)
+            print("task:", task, "content:", content, "worker:", worker, "reducer:",reducers)
             print("sending request")
-            request = mr_messages_pb2.Code(code=code, file=content)
+            request = mr_messages_pb2.Code(code=code, file=content, reduce=reducers)
             resp = stub.GenerateMap(request) 
             worker_manager.mark_worker_completed(worker)
             return (task, worker, resp)
@@ -199,10 +199,10 @@ class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
                     tasks[f"map_{i}"] = worker_id
                     print(f"worker selected:", worker_id)
                     
-                    future = executor.submit(worker, task_id, function_string, str(chunks[i]), worker_id)
+                    future = executor.submit(worker, task_id, function_string, str(chunks[i]), worker_id, reducers)
                     future_to_task[future] = (task_id, worker_id)
             
-            with futures.ThreadPoolExecutor(max_workers=4) as result_executor:
+            with futures.ThreadPoolExecutor(max_workers=mappers + 1) as result_executor:
                 for future in futures.as_completed(future_to_task):
                     try:
                         task_id, worker_id, result = future.result()
@@ -235,7 +235,7 @@ class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
             reduce_failed_tasks = []
             output_path = []
             
-            with futures.ThreadPoolExecutor(max_workers=4) as executor:
+            with futures.ThreadPoolExecutor(max_workers=reducers + 1) as executor:
                 future_to_task = {}
                 
                 for i, partition_key in enumerate(partitions.keys()):
@@ -251,7 +251,7 @@ class GenerateJobServicer(boss_pb2_grpc.GenerateJobServicer):
                     print(f"worker selected:", worker_id)
                     print("output_directory_path:", output_directory_path)
                     
-                    future = executor.submit(worker, task_id, reduce_string, {partition_key: partitions[partition_key]}, worker_id, output_directory_path)
+                    future = executor.submit(worker, task_id, reduce_string, {partition_key: partitions[partition_key]}, worker_id, None, output_directory_path)
                     future_to_task[future] = task_id
                 
                 for future in futures.as_completed(future_to_task):
