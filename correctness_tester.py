@@ -102,6 +102,15 @@ def prepare_test_environment():
     print("Waiting 10 seconds before putting file into HDFS...")
     time.sleep(10)
     
+    # --- DEBUG STEP: Verify file existence and permissions inside NameNode container ---
+    print(f"Verifying {HDFS_INPUT_PATH} inside {HDFS_NAMENODE_CONTAINER} before HDFS put...")
+    try:
+        run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "ls", "-l", HDFS_INPUT_PATH])
+        run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "cat", HDFS_INPUT_PATH]) # Attempt to read content
+    except Exception as e:
+        print(f"Debug verification failed: {e}. Proceeding with HDFS put anyway, but this might indicate an issue.")
+    # --- END DEBUG STEP ---
+
     # Use 'hdfs dfs -put -f' to push the file from the NameNode's local FS to HDFS, forcing overwrite.
     run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-put", "-f", HDFS_INPUT_PATH, f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{HDFS_INPUT_PATH}"])
     print(f"Pushed {HDFS_INPUT_PATH} from NameNode local FS to HDFS, overwriting if it existed.")
