@@ -15,7 +15,7 @@ MR_SCRIPT = "mr.py"                # Path to the MapReduce script (containing ma
 
 LOCAL_INPUT_FILENAME = "test_input.txt" # Temporary local input file
 HDFS_INPUT_PATH = "/input.txt"      # Path for input file in HDFS (on namenode local fs and in HDFS)
-HDFS_OUTPUT_DIR = "/output"         # Directory for MapReduce output in HDFS
+HDFS_OUTPUT_DIR = "/output/"         # Directory for MapReduce output in HDFS
 
 MAP_TASKS = 4
 REDUCE_TASKS = 2
@@ -74,15 +74,24 @@ def prepare_test_environment():
             f.write(line + "\n")
     print(f"Created local input file: {LOCAL_INPUT_FILENAME}")
 
+    # Allow some time for Docker services to fully initialize if `docker compose up -d` was just run externally
+    print("Waiting 10 seconds for Docker services to stabilize...")
+    time.sleep(10)
+
     # 2. Copy local file to NameNode container
     run_command(["docker", "cp", LOCAL_INPUT_FILENAME, f"{HDFS_NAMENODE_CONTAINER}:{HDFS_INPUT_PATH}"])
     print(f"Copied {LOCAL_INPUT_FILENAME} to {HDFS_NAMENODE_CONTAINER}:{HDFS_INPUT_PATH}")
+
+    # Allow some time after copying the file to the container's local filesystem
+    print("Waiting 10 seconds after copying to NameNode container...")
+    time.sleep(10)
 
     # 3. Copy file from NameNode local FS to HDFS
     # Ensure HDFS directory for input exists (and delete previous input if any)
     run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-rm", "-f", HDFS_INPUT_PATH], suppress_error_output=True)
     run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-mkdir", "-p", os.path.dirname(HDFS_INPUT_PATH)], suppress_error_output=True)
-    time.sleep(10)
+    print("Waiting 10 seconds for HDFS directory creation to propagate...")
+    time.sleep(10) # Existing sleep for HDFS consistency
     run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-cp", HDFS_INPUT_PATH, f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{HDFS_INPUT_PATH}"])
     print(f"Copied {HDFS_INPUT_PATH} from NameNode local FS to HDFS.")
 
