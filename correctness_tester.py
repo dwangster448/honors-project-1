@@ -93,13 +93,18 @@ def prepare_test_environment():
     time.sleep(10)
 
     # 3. Copy file from NameNode local FS to HDFS
-    # Ensure HDFS directory for input exists (and delete previous input if any)
+    # Remove HDFS input file if it exists, before putting a new one.
+    # The 'put -f' command below also handles overwriting, but this ensures a clean state first.
     run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-rm", "-f", HDFS_INPUT_PATH], suppress_error_output=True)
-    run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-mkdir", "-p", os.path.dirname(HDFS_INPUT_PATH)], suppress_error_output=True)
-    print("Waiting 10 seconds for HDFS directory creation to propagate...")
-    time.sleep(10) # This sleep was already there, aligning with the "then wait 10 seconds" after HDFS cp logic
-    run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-cp", HDFS_INPUT_PATH, f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{HDFS_INPUT_PATH}"])
-    print(f"Copied {HDFS_INPUT_PATH} from NameNode local FS to HDFS.")
+    
+    # The parent directory of /input.txt is /, which always exists, so no explicit mkdir -p / is strictly needed.
+    # We retain the 10-second sleep as per user request to wait before the HDFS write operation.
+    print("Waiting 10 seconds before putting file into HDFS...")
+    time.sleep(10)
+    
+    # Use 'hdfs dfs -put -f' to push the file from the NameNode's local FS to HDFS, forcing overwrite.
+    run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-put", "-f", HDFS_INPUT_PATH, f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{HDFS_INPUT_PATH}"])
+    print(f"Pushed {HDFS_INPUT_PATH} from NameNode local FS to HDFS, overwriting if it existed.")
 
 def submit_mapreduce_job():
     """
