@@ -218,9 +218,7 @@ def main():
     try:
         # Before running this script, ensure your Docker containers are running,
         # for example, using:
-        # docker-compose --profile separated up -d
-        # or
-        # docker-compose --profile combined up -d
+        
 
         prepare_test_environment()
         output_locations = submit_mapreduce_job()
