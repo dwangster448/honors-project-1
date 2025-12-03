@@ -222,9 +222,8 @@ def cleanup_test_environment():
 def main():
     exit_code = 1 # Assume failure by default
     try:
-        # Before running this script, ensure your Docker containers are running,
-        # for example, using:
-        
+        # The script now manages Docker Compose setup and teardown automatically.
+        # No need to manually run `docker compose up -d` before executing this script.
 
         prepare_test_environment()
         output_locations = submit_mapreduce_job()
