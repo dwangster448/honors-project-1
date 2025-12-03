@@ -68,21 +68,27 @@ def prepare_test_environment():
     """
     print("\n--- Preparing test environment ---")
     
+    print("Bringing down existing Docker services (if any)...")
+    run_command(["docker", "compose", "down"], suppress_error_output=True) 
+    
+    print("Bringing up Docker services...")
+    run_command(["docker", "compose", "up", "-d"])
+
+    # Wait for Docker services to fully initialize as per user's request
+    print("Waiting 10 seconds for Docker services to stabilize after startup...")
+    time.sleep(10)
+
     # 1. Create local input file
     with open(LOCAL_INPUT_FILENAME, "w") as f:
         for line in TEST_INPUT_LINES:
             f.write(line + "\n")
     print(f"Created local input file: {LOCAL_INPUT_FILENAME}")
 
-    # Allow some time for Docker services to fully initialize if `docker compose up -d` was just run externally
-    print("Waiting 10 seconds for Docker services to stabilize...")
-    time.sleep(10)
-
     # 2. Copy local file to NameNode container
     run_command(["docker", "cp", LOCAL_INPUT_FILENAME, f"{HDFS_NAMENODE_CONTAINER}:{HDFS_INPUT_PATH}"])
     print(f"Copied {LOCAL_INPUT_FILENAME} to {HDFS_NAMENODE_CONTAINER}:{HDFS_INPUT_PATH}")
 
-    # Allow some time after copying the file to the container's local filesystem
+    # Wait after copying the file to the container's local filesystem as per user's request
     print("Waiting 10 seconds after copying to NameNode container...")
     time.sleep(10)
 
@@ -91,7 +97,7 @@ def prepare_test_environment():
     run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-rm", "-f", HDFS_INPUT_PATH], suppress_error_output=True)
     run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-mkdir", "-p", os.path.dirname(HDFS_INPUT_PATH)], suppress_error_output=True)
     print("Waiting 10 seconds for HDFS directory creation to propagate...")
-    time.sleep(10) # Existing sleep for HDFS consistency
+    time.sleep(10) # This sleep was already there, aligning with the "then wait 10 seconds" after HDFS cp logic
     run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-cp", HDFS_INPUT_PATH, f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{HDFS_INPUT_PATH}"])
     print(f"Copied {HDFS_INPUT_PATH} from NameNode local FS to HDFS.")
 
