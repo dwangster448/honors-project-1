@@ -37,6 +37,7 @@ services:
                         resources:
                                 limits:
                                         memory: 1g
+                                        
         
         dn-2:
                 image: h1-dn
@@ -76,39 +77,4 @@ services:
                         resources:
                                 limits:
                                         memory: 1g
-        # resourcemanager:
-        #         image: h1-resourcemanager
-        #         build:
-        #                 context: .
-        #                 dockerfile: Dockerfile.resourcemanager
-        #         hostname: resourcemanager
-        #         deploy:
-        #                 resources:
-        #                         limits:
-        #                                 memory: 1g
-
-        #Plain HDFS Isolated Resources
-        #docker compose --profile separated up -d
-        mrworker:
-                image: h1-mrworker
-                profiles: ["separated"]
-                # build:
-                #         context: .
-                #         dockerfile: Dockerfile.mrworker
-                deploy:
-                        replicas: 4
-                        resources:
-                                limits:
-                                        cpus: 1
-
-        #Combined DataNode and NodeManager Container
-        #docker compose --profile combined up -d
-        combined_worker:
-                image: h1-combined-worker
-                profiles: ["combined"]
-                deploy:
-                        replicas: 4
-                        resources:
-                                limits:
-                                        memory: 2g 
-                                        cpus: 2
+        
