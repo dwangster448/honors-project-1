@@ -14,6 +14,7 @@ CLIENT_SCRIPT = "client.py"        # Path to the client.py script
 MR_SCRIPT = "mr.py"                # Path to the MapReduce script (containing mapper/reducer functions)
 
 LOCAL_INPUT_FILENAME = "test_input.txt" # Temporary local input file
+NAMENODE_INPUT_PATH = "/input.txt" # Temporary input file in namenode before copied to HDFS
 HDFS_INPUT_PATH = "/input.txt"      # Path for input file in HDFS (on namenode local fs and in HDFS)
 HDFS_OUTPUT_DIR = "/output/"         # Directory for MapReduce output in HDFS
 
@@ -44,7 +45,7 @@ def run_command(cmd, check_output=False, suppress_error_output=False):
     print(f"Running command: {' '.join(cmd)}")
     try:
         if check_output:
-            result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, check=True)
             return result.stdout.strip()
         else:
             # If not checking output, let stderr go to console unless suppressed
@@ -85,34 +86,25 @@ def prepare_test_environment():
     print(f"Created local input file: {LOCAL_INPUT_FILENAME}")
 
     # 2. Copy local file to NameNode container
-    run_command(["docker", "cp", LOCAL_INPUT_FILENAME, f"{HDFS_NAMENODE_CONTAINER}:{HDFS_INPUT_PATH}"])
-    print(f"Copied {LOCAL_INPUT_FILENAME} to {HDFS_NAMENODE_CONTAINER}:{HDFS_INPUT_PATH}")
-
-    # Wait after copying the file to the container's local filesystem as per user's request
-    print("Waiting 10 seconds after copying to NameNode container...")
-    time.sleep(10)
+    run_command(["docker", "cp", LOCAL_INPUT_FILENAME, f"{HDFS_NAMENODE_CONTAINER}:{NAMENODE_INPUT_PATH}"])
+    # print(f"Copied {LOCAL_INPUT_FILENAME} to {HDFS_NAMENODE_CONTAINER}:{HDFS_INPUT_PATH}")
+    try:
+        run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "cat", NAMENODE_INPUT_PATH]) # Attempt to read content
+    except Exception as e:
+        print(f"Debug verification failed: {e}. Proceeding with HDFS put anyway, but this might indicate an issue.")
 
     # 3. Copy file from NameNode local FS to HDFS
     # Remove HDFS input file if it exists, before putting a new one.
     # The 'put -f' command below also handles overwriting, but this ensures a clean state first.
-    run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-rm", "-f", HDFS_INPUT_PATH], suppress_error_output=True)
+    # run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-rm", "-f", f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{HDFS_INPUT_PATH}"], suppress_error_output=True)
     
     # The parent directory of /input.txt is /, which always exists, so no explicit mkdir -p / is strictly needed.
     # We retain the 10-second sleep as per user request to wait before the HDFS write operation.
     print("Waiting 10 seconds before putting file into HDFS...")
     time.sleep(10)
-    
-    # --- DEBUG STEP: Verify file existence and permissions inside NameNode container ---
-    print(f"Verifying {HDFS_INPUT_PATH} inside {HDFS_NAMENODE_CONTAINER} before HDFS put...")
-    try:
-        run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "ls", "-l", HDFS_INPUT_PATH])
-        run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "cat", HDFS_INPUT_PATH]) # Attempt to read content
-    except Exception as e:
-        print(f"Debug verification failed: {e}. Proceeding with HDFS put anyway, but this might indicate an issue.")
-    # --- END DEBUG STEP ---
 
     # Use 'hdfs dfs -put -f' to push the file from the NameNode's local FS to HDFS, forcing overwrite.
-    run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-put", "-f", HDFS_INPUT_PATH, f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{HDFS_INPUT_PATH}"])
+    run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-cp", "-f", NAMENODE_INPUT_PATH, f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{HDFS_INPUT_PATH}"])
     print(f"Pushed {HDFS_INPUT_PATH} from NameNode local FS to HDFS, overwriting if it existed.")
 
 def submit_mapreduce_job():
