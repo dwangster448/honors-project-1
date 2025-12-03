@@ -46,9 +46,8 @@ class WorkerManager:
     
     def get_channel(self, worker: str):
         if worker not in self.worker_channels:
-            # In production, use the actual worker address
-            # channel = grpc.insecure_channel(f"{worker}:50051")
-            channel = grpc.insecure_channel("localhost:50051")
+            # Use the actual worker address (hostname within Docker network)
+            channel = grpc.insecure_channel(f"{worker}:50051")
             self.worker_channels[worker] = channel
         return self.worker_channels[worker]
 
@@ -83,7 +82,7 @@ def parse_mr(function_name: str, code: str):
 
 def worker(task: str, code: str, content, worker: str, reducers=None, output_path=None):   
     try: 
-        channel = grpc.insecure_channel(f"{worker}:50051")
+        channel = worker_manager.get_channel(worker) # Use the channel from WorkerManager
         stub = mr_messages_pb2_grpc.GenerateWorkStub(channel)
         if "map" in task:
             print("task:", task, "content:", content, "worker:", worker, "reducer:",reducers)
