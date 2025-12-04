@@ -79,20 +79,23 @@ def prepare_and_upload_data(local_filename, namenode_path, hdfs_path):
     print(f"Copied {local_filename} to {HDFS_NAMENODE_CONTAINER}:{namenode_path}")
 
     # Wait after copying the file to the container's local filesystem
-    print("Waiting 5 seconds after copying to NameNode container...")
-    time.sleep(5)
+    print("Waiting 10 seconds after copying to NameNode container...")
+    time.sleep(10)
 
-    # 2. Put file from NameNode local FS to HDFS
-    # Remove HDFS input file if it exists in HDFS, to ensure a clean state before 'put'.
+    # 2. Copy file from NameNode local FS to HDFS
+    # As per request, keeping `hdfs dfs -rm` commented out and relying on `cp -f` for overwrite.
+    # Note: standard HDFS `cp` does not have a `-f` flag for force overwrite.
+    # If a file already exists, `hdfs dfs -cp` will typically fail unless the destination is a directory.
+    # For robust overwriting of files from local FS to HDFS, `hdfs dfs -put -f` is generally recommended.
     # run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-rm", "-f", f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{hdfs_path}"], suppress_error_output=True)
     
-    # We retain a small sleep before the HDFS write operation.
-    print("Waiting 10 seconds before putting file into HDFS...")
+    # We retain a sleep before the HDFS copy operation.
+    print("Waiting 10 seconds before copying file into HDFS...")
     time.sleep(10)
     
+    # Using 'hdfs dfs -cp -f' as requested.
     run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-cp", "-f", namenode_path, f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{hdfs_path}"])
-    # time.sleep()
-    print(f"Pushed {namenode_path} from NameNode local FS to HDFS, overwriting if it existed.")
+    print(f"Copied {namenode_path} from NameNode local FS to HDFS using cp -f, attempting to overwrite if it existed.")
 
 def submit_mapreduce_job_and_measure(hdfs_input_path, hdfs_output_dir):
     """
