@@ -127,7 +127,8 @@ class GenerateWorkServicer(mr_messages_pb2_grpc.GenerateWorkServicer):
                 # Directory might already exist, which is fine
                 print(f"Note: {e}")
                 
-            hdfs_output_path = f"{output_path}/{partition_id}"
+            hdfs_output_path = os.path.join(output_path,f"{partition_id}")
+            print("path output:",hdfs_output_path)
             output_content = ""
             for word, count in word_count.items():
                 output_content += f"{word}\t{count}\n"
