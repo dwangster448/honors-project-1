@@ -45,7 +45,9 @@ def run_command(cmd, check_output=False, suppress_error_output=False):
     print(f"Running command: {' '.join(cmd)}")
     try:
         if check_output:
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, check=True)
+            # When cmd is a list, it's generally safer and more reliable to run without shell=True.
+            # The system will execute the command directly using the list elements as arguments.
+            result = subprocess.run(cmd, capture_output=True, text=True, check=True)
             return result.stdout.strip()
         else:
             # If not checking output, let stderr go to console unless suppressed
