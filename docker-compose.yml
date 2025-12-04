@@ -24,7 +24,6 @@ services:
                 deploy:
                         resources:
                                 limits:
-                                        cpus: 1
                                         memory: 1g
         dn-1:
                 image: h1-dn
@@ -80,5 +79,6 @@ services:
                 deploy:
                         resources:
                                 limits:
+                                        cpus: 1
                                         memory: 1g
         
