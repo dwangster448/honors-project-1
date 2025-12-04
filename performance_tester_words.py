@@ -168,6 +168,38 @@ def plot_results(word_counts, execution_times):
     print(f"Performance plot saved to {plot_filename}")
     plt.show()
 
+def run_warmup_job():
+    """Runs a small MapReduce job to warm up the system."""
+    print("\n--- Running warm-up MapReduce job ---")
+    warmup_num_words = 100 # A very small input
+    local_input_file = f"{LOCAL_INPUT_FILENAME_PREFIX}warmup.txt"
+    namenode_input_path = f"{NAMENODE_INPUT_PATH_PREFIX}warmup.txt"
+    hdfs_input_path = f"{HDFS_INPUT_PATH_PREFIX}warmup.txt"
+    hdfs_output_dir = f"{HDFS_OUTPUT_DIR_PREFIX}warmup/"
+
+    try:
+        generate_random_words_file(local_input_file, warmup_num_words)
+        prepare_and_upload_data(local_input_file, namenode_input_path, hdfs_input_path)
+        
+        # Suppress output for warm-up job for cleaner logs
+        print("Submitting warm-up job (output suppressed)...")
+        cmd = [
+            "python3", CLIENT_SCRIPT, "submit",
+            f"--mr_location={MR_SCRIPT}",
+            f"--source={hdfs_input_path}",
+            f"--output={hdfs_output_dir}",
+            f"--map={MAP_TASKS}",
+            f"--reduce={REDUCE_TASKS}"
+        ]
+        # Using a more robust subprocess call for warm-up to ensure it doesn't block
+        subprocess.run(cmd, capture_output=True, text=True, check=True)
+        print("Warm-up job completed.")
+    except Exception as e:
+        print(f"Warning: Warm-up job failed: {e}. Performance results might be affected by cold start.")
+    finally:
+        cleanup_data(local_input_file, namenode_input_path, hdfs_input_path, hdfs_output_dir)
+        print("Warm-up data cleaned up.")
+
 def main():
     exit_code = 1 # Assume failure by default
     performance_results = [] # Store (word_count, execution_time) tuples
@@ -181,10 +213,13 @@ def main():
         print("Bringing up Docker services...")
         run_command(["docker", "compose", "up", "-d"])
 
-        print("Waiting 10 seconds for Docker services to stabilize after startup...")
-        time.sleep(10) # Longer sleep after docker-compose up for HDFS daemons to fully start
+        print("Waiting 15 seconds for Docker services to stabilize after startup...")
+        time.sleep(15)
 
-        for i, num_words in enumerate(WORD_COUNT_SIZES):
+        run_warmup_job()
+        print("\n--- Starting actual performance measurements ---")
+
+        for num_words in WORD_COUNT_SIZES:
             local_input_file = f"{LOCAL_INPUT_FILENAME_PREFIX}{num_words}.txt"
             namenode_input_path = f"{NAMENODE_INPUT_PATH_PREFIX}{num_words}.txt"
             hdfs_input_path = f"{HDFS_INPUT_PATH_PREFIX}{num_words}.txt"
@@ -199,11 +234,10 @@ def main():
                 
             except Exception as e:
                 print(f"Error during test for {num_words} words: {e}")
-                # Clean up specific run's files even if it failed
-                cleanup_data(local_input_file, namenode_input_path, hdfs_input_path, hdfs_output_dir)
                 exit_code = 1
                 break # Stop further tests if one fails
             finally:
+                # Cleanup for each specific run
                 cleanup_data(local_input_file, namenode_input_path, hdfs_input_path, hdfs_output_dir)
 
         if performance_results:
