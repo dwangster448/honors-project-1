@@ -184,7 +184,7 @@ def main():
             local_input_file = f"{LOCAL_INPUT_FILENAME_PREFIX}{num_words}.txt"
             namenode_input_path = f"{NAMENODE_INPUT_PATH_PREFIX}{num_words}.txt"
             hdfs_input_path = f"{HDFS_INPUT_PATH_PREFIX}{num_words}.txt"
-            hdfs_output_dir = f"{HFS_OUTPUT_DIR_PREFIX}{num_words}/" # Each test gets its own output dir
+            hdfs_output_dir = f"{HDFS_OUTPUT_DIR_PREFIX}{num_words}/" # Each test gets its own output dir
 
             try:
                 generate_random_words_file(local_input_file, num_words)
