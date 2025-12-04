@@ -84,13 +84,14 @@ def prepare_and_upload_data(local_filename, namenode_path, hdfs_path):
 
     # 2. Put file from NameNode local FS to HDFS
     # Remove HDFS input file if it exists in HDFS, to ensure a clean state before 'put'.
-    run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-rm", "-f", f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{hdfs_path}"], suppress_error_output=True)
+    # run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-rm", "-f", f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{hdfs_path}"], suppress_error_output=True)
     
     # We retain a small sleep before the HDFS write operation.
-    print("Waiting 5 seconds before putting file into HDFS...")
-    time.sleep(5)
+    print("Waiting 10 seconds before putting file into HDFS...")
+    time.sleep(10)
     
-    run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-put", "-f", namenode_path, f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{hdfs_path}"])
+    run_command(["docker", "exec", "-it", HDFS_NAMENODE_CONTAINER, "hdfs", "dfs", "-cp", "-f", namenode_path, f"hdfs://{HDFS_NAMENODE_HOST}:{HDFS_PORT}{hdfs_path}"])
+    # time.sleep()
     print(f"Pushed {namenode_path} from NameNode local FS to HDFS, overwriting if it existed.")
 
 def submit_mapreduce_job_and_measure(hdfs_input_path, hdfs_output_dir):
@@ -177,8 +178,8 @@ def main():
         print("Bringing up Docker services...")
         run_command(["docker", "compose", "up", "-d"])
 
-        print("Waiting 15 seconds for Docker services to stabilize after startup...")
-        time.sleep(15) # Longer sleep after docker-compose up for HDFS daemons to fully start
+        print("Waiting 10 seconds for Docker services to stabilize after startup...")
+        time.sleep(10) # Longer sleep after docker-compose up for HDFS daemons to fully start
 
         for i, num_words in enumerate(WORD_COUNT_SIZES):
             local_input_file = f"{LOCAL_INPUT_FILENAME_PREFIX}{num_words}.txt"
@@ -216,8 +217,9 @@ def main():
         exit_code = 1
     finally:
         # Final cleanup for docker-compose down, regardless of test results
-        print("\n--- Final cleanup: Bringing down Docker services ---")
-        run_command(["docker", "compose", "down"], suppress_error_output=True) 
+        print("")
+        # print("\n--- Final cleanup: Bringing down Docker services ---")
+        # run_command(["docker", "compose", "down"], suppress_error_output=True) 
     
     return exit_code
 
