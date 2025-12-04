@@ -5,59 +5,37 @@
 `./build.sh`
 NOTE: may need to chmod u+x build.sh
 
-# client program commands
+Just build with: 
+`docker compose up -d`
+
+upload files input files before running client
+
 ```
-python3 client.py upload --source input.txt --dest /test_data.txt --repl_factor 3
+docker cp ./input.txt h1-nn-1:/input.txt
 
-python3 client.py submit --map_script mapper.py --reduce_script reducer.py --input_path /test_data.txt --output_path /output --map_tasks 4 --reduce_tasks 2
+docker exec -it h1-nn-1 hdfs dfs -cp -f /input.txt hdfs://nn:9000/input.txt
 ```
 
-# Before testing, compose using
-`docker compose --profile combined up -d`
-or
-`docker compose --profile separated up -d`
+`./input.txt` is the file locally. `h1-nn-1:/[location]` is the location of the file on namenode container
 
-May need to wait a couple of seconds before running tests to allow containers to fully start up
+`/input.txt` will just be location of file on namenode container while `hdfs://nn:9000/input.txt` is location on hdfs where `/input.txt` is the input location when running client program.
 
-# Test whether a simple input.txt is can be properly ran through MapReduce
+Run with:
+
+```
+python3 client.py submit --mr_location=mr.py --source=/input.txt --output=/output --map=4 --reduce=2
+```
+
+`--source` is the input just mentioned
+
+`--output` is output directory
+
+`--map` is number of mappers and `--reduce` is number of reducers in mapreduce
+
+
+# Tests
 ```
 python3 correctness_tester.py
-```
 
-# Test performance based on data size
-## Test combined architecture
-Test the performance of either architecture. Note: --profile is just convenient for outputting plots and files
-
+python3 performance_tester.py
 ```
-python3 performance_tester.py --sizes 10,50,100 --map_tasks 4 --reduce_tasks 2 --profile combined
-```
-
-## Test separated architecture  
-```
-python3 performance_tester.py --sizes 10,50,100 --map_tasks 4 --reduce_tasks 2 --profile separated
-```
-
-Note: actual sizes vary based on an aggregate of predicted total word count. Using the same sizes for either architecture will yield same ending sizes
-
-## Compare the two results in one plot
-Note: --combined-file and --separated-file are file paths. --output is the output file name
-```
-python3 compare_results.py --combined-file performance_plots/performance_data_combined_M4_R2.csv --separated-file performance_plots/performance_data_separated_M4_R2.csv --output performance_comparison
-```
-
-# Test performance based on different replication sizes
-Use --profile to distinguish output name of current architecture
-
-```
-python3 replication_tester.py --profile combined --file_size_mb 25.0 --factors 1,2,3 --map_tasks 4 --reduce_tasks 2
-```
-
-# Test peformance based on worker allocation
-Test the performance of either architecture. NOTE: --profile is just convenient for outputting plots and files
-
-```
-python3 scaling_tester.py --profile combined --fixed_size 20 --map_tasks 1,2,4 --reduce_tasks 1,2
-```
-
-# NOTE: Check between switching architectures
-`docker compose --profile combined down` or `docker compose --profile separated down` removes specificed architecture containers
