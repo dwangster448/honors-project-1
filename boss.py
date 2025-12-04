@@ -113,44 +113,30 @@ def worker(task: str, code: str, content, worker: str, reducers=None, output_pat
     
 def split_file(file_path: str, num_chunks: int):
     try:
-        # statinfo = os.stat(file_path)
-        # print(statinfo.st_size)
+        # Open the input file from HDFS using the provided file_path
+        with hdfs.open_input_file(file_path) as f:
+            reader = io.TextIOWrapper(io.BufferedReader(f))
             
-        # if statinfo.st_size < chunk_size:
-        if False:
-            print()
-        else:    
-            with hdfs.open_input_file("/input.txt") as f:
-                reader = io.TextIOWrapper(io.BufferedReader(f))
-                # for i in range(1,mappers):
-                #     print(i, file.readlines(1))
-                # file.seek(0)
-                
-                content = reader.read().strip()
-                # print(content)
-                
-                words = content.split()
-                
-                total_words = len(words)
-                base_chunk_size = total_words // num_chunks
-                remainder = total_words % num_chunks
+            content = reader.read().strip()
+            
+            words = content.split()
+            
+            total_words = len(words)
+            base_chunk_size = total_words // num_chunks
+            remainder = total_words % num_chunks
 
-                chunks = []
-                current_index = 0
-                for i in range(num_chunks):
-                    chunk_size = base_chunk_size
-                    if i < remainder:
-                        chunk_size += 1 
-                    
-                    chunk = words[current_index : current_index + chunk_size]
-                    chunks.append(chunk)
-                    current_index += chunk_size
-
-                # for i, chunk in enumerate(chunks):
-                    # print(f"Chunk {i+1}: {chunk}")
-                # result = worker("mapper", str(chunks[i]))
+            chunks = []
+            current_index = 0
+            for i in range(num_chunks):
+                chunk_size = base_chunk_size
+                if i < remainder:
+                    chunk_size += 1 
                 
-                return chunks
+                chunk = words[current_index : current_index + chunk_size]
+                chunks.append(chunk)
+                current_index += chunk_size
+            
+            return chunks
     except FileNotFoundError:
         print(f"Error: The file '{file_path}' was not found.")
     except Exception as e:
