@@ -1,3 +1,5 @@
+# Distributed Systems Honors Project - Custom MapReduce System
+
 # Install necessary packages in venv using 'requirements.txt'
 `pip3 install -r requirements.txt`
 
